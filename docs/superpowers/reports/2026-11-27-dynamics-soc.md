@@ -7,7 +7,7 @@ Status: **the `dynamics` stage runs surface hopping with singlets, triplets and 
 - the analytic spin-orbit pipeline through `dynamics` and `analysis` (a fake backend serving the LVC spin-orbit model of P7a-2): populations equal a direct run of the core to 2.8e-15, positions and the random stream exactly; a kill and resume byte-identical (asserted, development tests);
 - a PySCF smoke run per method on H2CS: finite records, spin-free populations summing to 1 within 1.6e-15, the Hamiltonian Hermitian within 2e-18 Eh (asserted).
 
-**One comparison is BLOCKED and waits for the owner (section 5.4):** the SA-CASSCF swap with hopping on has no start under the pre-registered rule, because none of the 20 Wigner samples hops at all in SHARC's 200-step run; so **the SA-CASSCF hopping path is not compared with SHARC**. **Margins:** the CIS population differences vary between runs of the same code (CIS (a) 1.9e-6 to 5.9e-6, CIS (b) 9.5e-7 to 6.0e-6, against 1e-5; section 5.3), a flakiness risk of a pre-registered bound, not loosened. **The force term that `gradient_transformation = "none"` drops** (required with triplets, owner decision 3) is at most 1.505e-5 of the force used along one SA-CASSCF trajectory (report, section 6), which says nothing about a hopping or triplet-dominated trajectory. **Not in scope or not available:** triplet-triplet NACs (PySCF 2.14), so `coupling = "overlap"` only; the NGT term with triplets; triplet initial states; an ISC ensemble study; a direct comparison with `SHARC_PYSCF.py` (it refuses triplets). **Without triplets nothing changes:** no stage version and no fingerprint changed at the defaults (asserted), the singlet `steps.log` dtype, `output.h5` schema-1 datasets and summaries are unchanged (asserted), and the singlet outputs are byte-identical to `main`'s (report, the final review's check, section 8.1).
+**One comparison is BLOCKED (sections 5.4 and 5.5):** the SA-CASSCF swap with hopping on has no start under the pre-registered rule, because none of the 20 Wigner samples hops at all in SHARC's 200-step run, neither with one shared `rngseed` 2029 (Task 9) nor, in the rerun the owner decided after seeing that result, with `rngseed` 2029 + k for sample k (report); so **the SA-CASSCF hopping path is not compared with SHARC**. **Margins:** the CIS population differences vary between runs of the same code (CIS (a) 1.9e-6 to 5.9e-6, CIS (b) 9.5e-7 to 6.0e-6, against 1e-5; section 5.3), a flakiness risk of a pre-registered bound, not loosened. **The force term that `gradient_transformation = "none"` drops** (required with triplets, owner decision 3) is at most 1.505e-5 of the force used along one SA-CASSCF trajectory (report, section 6), which says nothing about a hopping or triplet-dominated trajectory. **Not in scope or not available:** triplet-triplet NACs (PySCF 2.14), so `coupling = "overlap"` only; the NGT term with triplets; triplet initial states; an ISC ensemble study; a direct comparison with `SHARC_PYSCF.py` (it refuses triplets). **Without triplets nothing changes:** no stage version and no fingerprint changed at the defaults (asserted), the singlet `steps.log` dtype, `output.h5` schema-1 datasets and summaries are unchanged (asserted), and the singlet outputs are byte-identical to `main`'s (report, the final review's check, section 8.1).
 
 Date: 2026-11-27 to 2026-11-28. Branch `feat/dynamics-soc` (from `main` `5f0f2c1`). The spec is `docs/superpowers/specs/2026-11-27-dynamics-soc-design.md` (owner-approved 2026-11-27; spec commit `dfcad1e`; erratum at its top). The plan is `docs/superpowers/plans/2026-11-27-dynamics-soc.md` (plan commit `df5ee82`; its "Conventions" and "Plan rulings" PR1-PR8 are binding where they differ from the spec). The tasks are these commits:
 
@@ -22,12 +22,15 @@ Date: 2026-11-27 to 2026-11-28. Branch `feat/dynamics-soc` (from `main` `5f0f2c1
 - `a5f140d` and its fix `547f0fa`: Task 9, the SHARC swap harness and the asserted swap tests (the fix pins the recorded singlet-triplet hop);
 - `0cfa0d7`: Task 10, the dropped-term report.
 
+**Follow-up (branch `feat/soc-swap-casscf-seeds`, from `main` `b9f0c26`; owner decision 2026-11-28; section 5.5):** `bfb67cd`, the start search with a seed per sample; the search itself is a measurement; the documents commit records it.
+
 Task 11 (the test tiers) is the controller's measurement, with no diff; Task 12 is this report and the documents.
 
 **Sources of every number:**
 
 - the task reports in the git-ignored ledger `.superpowers/sdd/2026-11-27-dynamics-soc/` (`task-1-report.md` to `task-10-report.md`, `progress.md` with every ruling, the Task 11 counts and the deferred minors);
-- the throwaway scripts and runs named there (in WSL `~/dynsoc_task1/`, `~/task7_probe/`, `~/dynsoc_task9/`, `~/dynsoc_task10/`; the Task 9 `pnohop.py` in the scratchpad). None is in the repository.
+- the throwaway scripts and runs named there (in WSL `~/dynsoc_task1/`, `~/task7_probe/`, `~/dynsoc_task9/`, `~/dynsoc_task10/`; the Task 9 `pnohop.py` in the scratchpad). None is in the repository;
+- for section 5.5, the ledger's `followup-report.md` and the WSL directory `~/dynsoc_followup/` (`search/w0.json` to `w3.json`, `search/casscf_merged.json`, `search/against_task9.json`, `search/st_share.json`, the scripts in `scripts/`, the live run `live.log`).
 
 **Labels:**
 
@@ -177,7 +180,15 @@ H2CS/6-31G at the committed geometry displaced by 0.01 bohr along the unit vecto
 | CIS (a) | 1.629e-6, 40 | 5.362e-9, 34 | 7.248e-8, 27 | 7.228e-8, 27 | 4.190e-6, 9 |
 | CIS (b) | 5.766e-7, 84 | 7.101e-9, 70 | 5.574e-8, 58 | 6.175e-8, 61 | 9.475e-7, 75 |
 
-- **Run-to-run variation (report):** the CIS numbers vary between runs of the same code; the CIS population maxima over the three runs are **CIS (a) 1.9e-6 to 5.9e-6** (4.190e-6, 5.856e-6, 1.919e-6) and **CIS (b) 9.5e-7 to 6.0e-6** (9.475e-7, 9.850e-7, 6.046e-6), against the bound 1e-5; CIS (a) q 8.9e-7 to 1.8e-6 against 1e-5. These are independent PySCF solves on the two sides at `td_conv_tol` 1e-7 with 8 threads (the cause is an inference). The tightest margin is a factor of 1.7 (CIS (a) P 5.86e-6, CIS (b) P 6.05e-6): a flaky failure on another machine or kernel cannot be excluded. The bound was not loosened; it goes to the owner. The CASSCF (a) numbers repeat to about 1e-11.
+**Run 3, the follow-up** (section 5.5; at `bfb67cd` plus the test change, which touches only the CASSCF (b) skip; the whole live file with `SHARC_HOME`/`SHARC_PYTHON`, the search had ended, 8 threads per backend): **3 passed, 1 skipped in 1718.83 s** (fixtures: CIS (b) 757.56 s, CASSCF (a) 598.70 s, CIS (a) 361.63 s; slower than runs 1 and 2 for a reason not established). The skip is CASSCF (b), BLOCKED, and names both searches. The CIS (b) re-run reproduced the hop at step 64; both sides hopped at steps 1, 60 and 64, the same active spin-free state at all 85 steps, ours 0 rejections, the largest probability difference 6.25e-6 (reported), no near tie.
+
+| method, part | q (bohr) | v (a.u.) | E_tot (Eh) | E_active (Eh) | P |
+|---|---|---|---|---|---|
+| CASSCF (a) | 2.177e-7, 30 | 2.233e-9, 34 | 3.497e-8, 1 | 3.400e-8, 1 | 5.312e-9, 40 |
+| CIS (a) | 7.682e-7, 40 | 2.404e-9, 33 | 4.479e-8, 1 | 4.262e-8, 1 | 1.290e-6, 10 |
+| CIS (b), steps 0-84 | 4.901e-7, 82 | 6.482e-9, 67 | 7.203e-8, 69 | 6.072e-8, 78 | 2.715e-7, 75 |
+
+- **Run-to-run variation (report):** the CIS numbers vary between runs of the same code (run 3 adds CIS (a) P 1.290e-6 and CIS (b) P 2.715e-7, inside the ranges below or smaller); the CIS population maxima over the three runs are **CIS (a) 1.9e-6 to 5.9e-6** (4.190e-6, 5.856e-6, 1.919e-6) and **CIS (b) 9.5e-7 to 6.0e-6** (9.475e-7, 9.850e-7, 6.046e-6), against the bound 1e-5; CIS (a) q 8.9e-7 to 1.8e-6 against 1e-5. These are independent PySCF solves on the two sides at `td_conv_tol` 1e-7 with 8 threads (the cause is an inference). The tightest margin is a factor of 1.7 (CIS (a) P 5.86e-6, CIS (b) P 6.05e-6): a flaky failure on another machine or kernel cannot be excluded. The bound was not loosened; it goes to the owner. The CASSCF (a) numbers repeat to about 1e-11.
 - **The Task 11 tier** (`pytest -m sharc` at `0cfa0d7`, section 7) ran the swap file a fourth time and passed; its maxima were not recorded.
 - **CIS (b) details (run 1; report):** the active spin-free state is the same at all 85 steps (S1, except T2 at step 64 in both runs); ours finished with 3 hops, 0 frustrated, 0 rejections; the largest probability difference 7.05e-6; no near tie in either run. The smallest raw overlap singular value of our CIS (b) run was 0.37688, at **step 48**, the only step below 0.5 (measured in the fix round from the kept `steps.log`; the backend's "far from unitary (0.377)" warning fires there); with the stage default 0.5 our runner would have halved that step.
 - **SHARC's E_tot at the hop step 64 equals step 63 to all printed digits**, as `"previous"` requires (the Task 9 review's hand check; report). The review also checked by hand that the random numbers are equal step for step at steps 1, 30, 63, 64, 65 and 84.
@@ -186,7 +197,52 @@ H2CS/6-31G at the committed geometry displaced by 0.01 bohr along the unit vecto
 
 ### 5.4 What is BLOCKED (for the owner)
 
-The SA-CASSCF swap with hopping on (spec 5.1 (b)) has no start under the pre-registered rule: no hop of any kind in samples 0-19 with `rngseed` 2029. By the rule this goes to the owner with no window, seed or setting changed; the test is a skip that names BLOCKED and the samples searched. **The SA-CASSCF hopping path (the velocity adjustment, `hop_energy = "previous"` and the EDC after a hop, with SOC) is therefore not compared with SHARC**; CIS (b) covers one singlet-triplet hop, a borderline one into a strongly mixed state. Options for the owner (none chosen): more samples; another `rngseed` per sample (the shared stream is section 5.2's caveat); accept the case as not compared.
+The SA-CASSCF swap with hopping on (spec 5.1 (b)) has no start under the pre-registered rule: no hop of any kind in samples 0-19 with `rngseed` 2029. By the rule this goes to the owner with no window, seed or setting changed; the test is a skip that names BLOCKED and the samples searched. **The SA-CASSCF hopping path (the velocity adjustment, `hop_energy = "previous"` and the EDC after a hop, with SOC) is therefore not compared with SHARC**; CIS (b) covers one singlet-triplet hop, a borderline one into a strongly mixed state. Options for the owner (as put after Task 9): more samples; another `rngseed` per sample (the shared stream is section 5.2's caveat); accept the case as not compared. **The owner chose another `rngseed` per sample (2026-11-28); the rerun is section 5.5, and (b) stays BLOCKED.**
+
+### 5.5 The rerun with a seed per sample (owner decision 2026-11-28; report)
+
+**The owner decided this rerun after the BLOCKED result of section 5.4 was seen.** The rule was fixed before any run of it (ledger `followup-brief.md`) and was not changed afterwards:
+
+- SA-CASSCF(4,3)/6-31G 2S+2T only, with the Task 9 settings and harness; CIS is unchanged (sample 7, `rngseed` 2029) and was not rerun;
+- Wigner samples 0-19 of the Task 9 `samples.h5` (`~/dynsoc_task9/samples/run/03_sampling/samples.h5`, not regenerated: fresh projects do not reproduce the samples, section 8.1), in index order;
+- **sample k with SHARC `rngseed` = 2029 + k** (k = 0-19, so 2029-2048); sample 0 repeats the Task 9 run;
+- the start is the first sample whose SHARC run has a singlet-triplet hop within 200 steps of 0.5 fs; a failed or short run stops the search; none hops: (b) stays BLOCKED;
+- (b) would then have used that sample and seed, the window 0 to the first singlet-triplet hop + 20 (at most 200), the bounds of section 5.1 and `n_rejections == 0`, as for CIS (b).
+
+**Tool:** `run_sharc_soc_swap.py search --rngseed-per-sample BASE` (sample k runs with `rngseed` BASE + k; the default stays 2029 for every sample) and `--last` (to split the search over workers; a range without a hop is neither found nor stopped, the lowest sample over all ranges decides); every run records its `rngseed` in the JSON (`bfb67cd`; unit tests in section 7).
+
+**Result: no hop of any kind in samples 0-19, so SA-CASSCF (b) stays BLOCKED** (`~/dynsoc_followup/search/casscf_merged.json`). Every run printed 201 steps with no error, so no sample was undetermined. Per sample (report; the summed and largest hop probability over steps 1-200, the smallest margin `xi - cumulative p` between SHARC's random number and the total hop probability, the smallest raw overlap singular value of the provider, the run time by `perf_counter`):
+
+| sample | `rngseed` | hops | first S-T hop | summed p | largest p | smallest xi - p | smallest overlap | time (s) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 2029 | none | – | 0.1139 | 3.83e-3 | 1.06e-3 | 0.9734 | 1419 |
+| 1 | 2030 | none | – | 0.0046 | 1.24e-4 | 9.03e-3 | 0.9893 | 1416 |
+| 2 | 2031 | none | – | 0.0216 | 6.28e-4 | 5.85e-3 | 0.9813 | 1416 |
+| 3 | 2032 | none | – | 0.0320 | 1.98e-3 | 9.16e-3 | 0.9790 | 1457 |
+| 4 | 2033 | none | – | 0.0299 | 1.08e-3 | 1.36e-2 | 0.9834 | 1470 |
+| 5 | 2034 | none | – | 0.1161 | 3.72e-3 | 2.22e-4 | 0.9700 | 1417 |
+| 6 | 2035 | none | – | 0.0716 | 2.08e-3 | 3.51e-4 | 0.9750 | 1414 |
+| 7 | 2036 | none | – | 0.1775 | 4.11e-3 | 6.77e-4 | 0.9672 | 1408 |
+| 8 | 2037 | none | – | 0.0355 | 1.76e-3 | 1.28e-3 | 0.9808 | 1458 |
+| 9 | 2038 | none | – | 0.0471 | 1.98e-3 | 3.51e-3 | 0.9790 | 1470 |
+| 10 | 2039 | none | – | 0.0164 | 4.90e-4 | 2.88e-3 | 0.9873 | 1427 |
+| 11 | 2040 | none | – | 0.0291 | 1.31e-3 | 1.40e-2 | 0.9846 | 1419 |
+| 12 | 2041 | none | – | 0.0712 | 2.20e-3 | 2.80e-3 | 0.9735 | 1412 |
+| 13 | 2042 | none | – | 0.0735 | 2.06e-3 | 1.90e-3 | 0.9801 | 1457 |
+| 14 | 2043 | none | – | 0.1207 | 3.24e-3 | 5.12e-4 | 0.9720 | 1459 |
+| 15 | 2044 | none | – | 0.1372 | 3.69e-3 | 1.58e-4 | 0.9661 | 1410 |
+| 16 | 2045 | none | – | 0.0427 | 1.88e-3 | 6.09e-3 | 0.9750 | 1412 |
+| 17 | 2046 | none | – | 0.0710 | 2.20e-3 | 8.86e-4 | 0.9762 | 1409 |
+| 18 | 2047 | none | – | 0.0614 | 2.12e-3 | 2.96e-4 | 0.9756 | 1458 |
+| 19 | 2048 | none | – | 0.1593 | 4.14e-3 | 3.10e-3 | 0.9697 | 1463 |
+
+- **No near tie** (report): the smallest margin over all 20 runs is 1.58e-4 (sample 15), above the 1e-5 of section 5.1, so no hop was missed by a hair.
+- **The trajectories are those of Task 9** (report): against the Task 9 search runs, per sample, max |dq| <= 9.5e-12 bohr, |dv| <= 4.0e-15 a.u., the hop probabilities <= 1.5e-7 (`~/dynsoc_followup/search/against_task9.json`); the random numbers differ for samples 1-19 and are equal for sample 0. Without a hop the random number enters nothing (the EDC uses none), so **the rerun drew 20 new random streams against the same 20 probability sequences** (inference, supported by the measured agreement). Sample 0 repeats the Task 9 run to 4.0e-12 bohr with the same random numbers.
+- **The summed hop probability is 1.4325** over the 20 runs (report; Task 9: 1.432, the same sequences). **Its singlet-triplet part is 1.3838 (96.6 %)** (report; a hop counted as singlet-triplet when the target diagonal state's dominant MCH state, argmax |U[:, j]|^2, has the other multiplicity than SHARC's printed active MCH state; at every step the active column's dominant state equals the printed one; `st_share.json`). With independent streams and the steps treated as independent, P(no hop of any kind) = prod(1 - p) = **0.238** and P(no singlet-triplet hop) = exp(-1.384) = **0.25** (inference). **This search's streams are independent, so the observed outcome had a probability of about one in four**; it is consistent with the probabilities, not a sign of a defect (inference).
+- **Run times** (report): 4 workers of 5 samples each (0-4, 5-9, 10-14, 15-19), 4 threads per worker (Task 9 used 8), at commit `bfb67cd` with a clean tree, on the WSL native filesystem for the runs; 2026-11-28 17:08:07 to 19:07:47 (wall clock 7156-7180 s per worker); 1408-1470 s per 200-step run, 28669 s summed. No interruption (the host stayed awake).
+- **The live file after the rerun:** section 5.3, run 3 (3 passed, 1 skipped in 1718.83 s); the CASSCF (b) skip now names both searches (`neither with rngseed 2029 for every sample (Task 9) nor with rngseed 2029 + k for sample k (2029-2048; owner decision 2026-11-28)`).
+
+**For the owner:** the SA-CASSCF hopping path with SOC is still not compared with SHARC. The two searches used the same 20 trajectories (the dynamics do not depend on the seed without a hop), so another seed rule would again test the same probability sequences; about 1.38 expected singlet-triplet hops per 20 samples means more samples, or a start with a larger singlet-triplet coupling, would be needed to find one with a high probability (inference).
 
 ## 6. The force term that `gradient_transformation = "none"` drops (report; Task 10)
 
@@ -220,6 +276,8 @@ The ratio grows from 4.0e-7 at step 0 to 1.35e-5 at step 22 (where |F| has its m
 | 8 | `pytest tests/validation/test_pyscf_soc_dynamics.py -W error` | first 3 passed, 1 xfailed in 66.5 s; after `f522327` **4 passed** in 65.13 s; SandyBridge 4 passed in 65.59 s |
 | 9 | `pytest tests/sharc_compare/test_run_sharc_soc_swap.py -q -W error` | 16 passed, then after the fix **19 passed** in 2.4 s; SandyBridge 19 |
 | 9 | with `SHARC_HOME`/`SHARC_PYTHON`: `pytest tests/validation/test_sharc_soc_swap.py -s -W error` | **3 passed, 1 skipped** in 992.45 s (`a5f140d`) and in 977.65 s (`547f0fa`); the skip is CASSCF (b), BLOCKED |
+| follow-up | `pytest tests/sharc_compare/test_run_sharc_soc_swap.py -q -W error` | RED 10 failed, 16 passed (the stub's missing `rngseed` argument and the new tests); GREEN **26 passed** in 2.02 s; SandyBridge 26; `tests/sharc_compare -m "not sharc"` **123 passed, 3 deselected** in 39.83 s |
+| follow-up | with `SHARC_HOME`/`SHARC_PYTHON`: `pytest tests/validation/test_sharc_soc_swap.py -s -W error` | **3 passed, 1 skipped in 1718.83 s**; the skip is CASSCF (b), BLOCKED after both searches (section 5.3 run 3) |
 | 10 | `pytest tests/validation/test_ngt_term_report.py -q -W error` | RED collection error; **7 passed** in 1.16 s; SandyBridge 7 |
 | 11 (controller, at `0cfa0d7`) | fast tier `pytest -m "not slow and not pyscf" -W error -q` | **1577 passed, 22 skipped, 365 deselected in 968.10 s** |
 | 11 | `pytest tests/trajectory tests/stages tests/analysis -W error -q` (all markers) | **413 passed in 399.69 s** |
@@ -261,7 +319,7 @@ Measured by the final whole-branch review (the ledger's "Final review" line) and
 9. **The `final_state` key** (the spin-free label of the last record) in the runner result, `dynamics_summary.json` rows and a `final state` column of `dynamics_summary.md`, triplet runs only (PR6, Task 6).
 10. **A triplet initial state is refused** by the stage (a guard; `selection` refuses triplets anyway).
 11. **The swap comparison settings:** our `overlap_threshold` 1e-9 and the energy-jump signal off (no step rejection on our side, section 5.1); `rngseed` 2029 for every sample of the search; CASSCF (a) from sample 0 because (b) gave no start (spec 5.1 assumed one start per method); the samples from RHF/6-31G\* frequencies while the dynamics run in 6-31G.
-12. **SA-CASSCF swap (b) is BLOCKED** (section 5.4).
+12. **SA-CASSCF swap (b) is BLOCKED** (section 5.4), also after the rerun with `rngseed` 2029 + k (section 5.5).
 
 Smaller: the constructor of `BackendModel` checks the canonical state order and the Hamiltonian's label order and Hermiticity (fix `b77b877`); the Löwdin orthonormalisation is per spin-free block; under the `eselect` window `compute` requests no gradient and one `compute_more` fetches the kept ones; the analysis checks that `n_singlets`/`n_triplets` fit the labels and that the hop records follow the previous record; `config.json` gains the two keys for projects with `[dynamics]`; an unreadable geometry gives no effective-charge problem in `check_config`.
 
@@ -280,6 +338,8 @@ Smaller: the constructor of `BackendModel` checks the canonical state order and 
 6. **The (b) window is pinned to the recorded hop** (Task 9 fix, after the review): the re-run's first singlet-triplet hop must be the recorded step 64, and the window is the pre-registered 0-84 (before the fix a re-run's earlier hop would have shortened the window silently). A strengthening; no bound or setting changed.
 7. **CASSCF (a) starts from sample 0** (Task 9): decided after the start search showed no SA-CASSCF hop in samples 0-19, so (b) gave no start to share; it was not pre-registered (spec 5.1 assumed one start per method). Cost if wrong: none for the bounds (the hopping-off comparison holds for any start), but the sample is not the one the rule would have chosen.
 
+8. **The rerun of the SA-CASSCF start search with `rngseed` 2029 + k for sample k** (section 5.5) is an **owner decision taken after the BLOCKED result of the search with `rngseed` 2029 for every sample was seen**. Its rule was fixed before any of its runs and not changed; the earlier search and its BLOCKED result stay in the record (sections 5.2, 5.4). It found no start either.
+
 **No pre-registered bound was changed** (the four swap bounds, the windows, the start rule, the 20-sample limit). The CIS margins and the BLOCKED (b) go to the owner unchanged.
 
 ## 12. What a project sees
@@ -291,11 +351,11 @@ Smaller: the constructor of `BackendModel` checks the canonical state order and 
 ## 13. Honest summary
 
 - *Asserted:* with SOC on thioformaldehyde, `sharc.x` driving our electronic structure and our runner agree within the pre-registered bounds over 41 steps hopping off for SA-CASSCF(4,3) 2S+2T and CIS 3S+3T, and over 85 steps hopping on for CIS with one singlet-triplet hop (the same hops, the same active spin-free state); the adapter, the step log, `output.h5` schema 2, the stage and the analysis follow an analytic spin-orbit model exactly (populations 2.8e-15, the random stream exact, resume byte-identical); the PySCF smoke runs give finite records, normalised populations and a Hermitian H; without triplets the default fingerprint keys, the `steps.log` dtype, the `output.h5` schema-1 datasets and the summaries are unchanged.
-- *Report:* the time per step (CASSCF 4.1-4.2 s, CIS 2.2 s on H2CS/6-31G with 8 threads; SOMF 15-30 %); the run-to-run variation of the CIS population differences (CIS (a) 1.9e-6 to 5.9e-6, CIS (b) 9.5e-7 to 6.0e-6, bound 1e-5); the dropped NGT singlet term at most 1.505e-5 of the force (median 7.93e-6) on one S1-dominated, hopping-off SA-CASSCF trajectory; no SA-CASSCF hop of any kind in 20 x 100 fs with a shared stream (summed probability 1.432).
+- *Report:* the time per step (CASSCF 4.1-4.2 s, CIS 2.2 s on H2CS/6-31G with 8 threads; SOMF 15-30 %); the run-to-run variation of the CIS population differences (CIS (a) 1.9e-6 to 5.9e-6, CIS (b) 9.5e-7 to 6.0e-6, bound 1e-5); the dropped NGT singlet term at most 1.505e-5 of the force (median 7.93e-6) on one S1-dominated, hopping-off SA-CASSCF trajectory; no SA-CASSCF hop of any kind in 20 x 100 fs with a shared stream (summed probability 1.432), nor in the rerun with a seed per sample (section 5.5: the same trajectories, the singlet-triplet part of the probability 1.384).
 - *Report (review checks, section 8.1):* the singlet outputs byte-identical to `main`'s; the canned spin-orbit pipeline under halving, kills, `eselect` and `output_every` 2/3 accepted by the analysis, with a stage-level S1 -> T1 hop at seed 12; the USER_MANUAL 5.11 example runs as a project.
-- *Inference:* why the dropped term is small (second order in the SOC); the run-to-run variation from independent PySCF solves; P(no hop) 0.238 under independence.
-- *Not compared or not covered:* **the SA-CASSCF hopping path with SOC against SHARC (BLOCKED, the owner's decision)**; the triplet-triplet NAC terms of the force (PySCF 2.14); a singlet-triplet hop at the stage level in a test (the final review's seed-12 check has one, report); a hopping or triplet-dominated trajectory for the dropped term; any energy-conservation claim with SOC (owner decision 4); an ISC ensemble; `eselect` against SHARC; TDDFT (non-TDA) dynamics with triplets.
-- *Decided after numbers were seen:* seven test or setting choices (section 11); no pre-registered bound changed.
+- *Inference:* why the dropped term is small (second order in the SOC); the run-to-run variation from independent PySCF solves; P(no hop) 0.238 under independence, and P(no singlet-triplet hop) 0.25 for the rerun's independent streams.
+- *Not compared or not covered:* **the SA-CASSCF hopping path with SOC against SHARC (BLOCKED, also after the owner's rerun with a seed per sample)**; the triplet-triplet NAC terms of the force (PySCF 2.14); a singlet-triplet hop at the stage level in a test (the final review's seed-12 check has one, report); a hopping or triplet-dominated trajectory for the dropped term; any energy-conservation claim with SOC (owner decision 4); an ISC ensemble; `eselect` against SHARC; TDDFT (non-TDA) dynamics with triplets.
+- *Decided after numbers were seen:* seven test or setting choices and the owner's rerun with a seed per sample (section 11); no pre-registered bound changed.
 - *Not run on the branch:* the three analytic-model validation files, the ORCA tier, the full suite in one run.
 
 ## 14. Deferred minors (ledger, "minor (deferred)" lines)
@@ -312,5 +372,7 @@ Smaller: the constructor of `BackendModel` checks the canonical state order and 
 - Task 10: no test ties `singlet_nac_tensor` to `gradient_tensor("ngt") - gradient_tensor("none")` directly; the "why so small" explanation is an inference (labelled here); the 1.5e-5 ratio is for this S1-dominated, hopping-off SA-CASSCF trajectory only; edge cases of `summarise`/`singlet_nac_tensor`.
 
 ## 15. Pending owner decision
+
+**Taken 2026-11-28 and carried out (section 5.5):** the owner chose another seed per sample (`rngseed` 2029 + k); the rerun found no start, so **SA-CASSCF swap (b) stays BLOCKED** and the decision on it is open again (more samples, another start, or accept the case as not compared). The original text follows.
 
 **SA-CASSCF swap (b) BLOCKED** (section 5.4): no SA-CASSCF hop of any kind in 20 samples with `rngseed` 2029 shared by all of them (summed probability 1.432; P(no hop of any kind) about 0.24 with independent streams; these count hops of any kind, so the chance of a singlet-triplet hop alone is lower than the 0.76 they imply). Options, e.g.: more samples; another seed per sample; accept the case as not compared. Also for the owner: the CIS population margins (a factor of 1.7 at worst, varying run to run), a flakiness risk of a pre-registered bound.

@@ -14,7 +14,9 @@ runner's step rejection is kept out of the way (SHARC has none; ``run_sharc_soc_
 Start search (plan Task 1 Step 3, done in Task 9): CIS sample 7, first singlet-triplet hop at
 step 64, so (b) compares steps 0-84; SA-CASSCF: no hop of any kind in samples 0-19, so (b) is
 BLOCKED (spec 5.1: reported to the owner, no window or setting changed) and skipped, and (a)
-starts from sample 0.
+starts from sample 0. The SA-CASSCF search was rerun with ``rngseed`` 2029 + k for sample k (owner
+decision 2026-11-28, taken after that BLOCKED result was seen; the rule was fixed before any run):
+again no hop of any kind in samples 0-19, so (b) stays BLOCKED.
 
 - (a) hopping off, steps 0-40;
 - (b) hopping on, SHARC's random numbers replayed into ours, ``hop_energy = "previous"``, steps 0
@@ -52,6 +54,17 @@ pytestmark = [
 TOOLS = Path(__file__).resolve().parents[2] / "tools" / "sharc_compare"
 START = Path(__file__).resolve().parents[1] / "data" / "h2cs_soc_swap_start.json"
 THREADS = 8
+# SA-CASSCF (b): the start search rerun with SHARC rngseed BASE + k for sample k (owner decision
+# 2026-11-28, taken after the BLOCKED result of Task 9's search with rngseed 2029 for every sample
+# was seen; the rule, fixed before any run: samples 0-19 in index order, the first whose SHARC run
+# has a singlet-triplet hop within 200 steps, else BLOCKED). Recorded by that search
+# (tools/sharc_compare/run_sharc_soc_swap.py search --rngseed-per-sample 2029): no hop of any
+# kind in samples 0-19, so no start (None) and (b) stays BLOCKED. These constants only name the
+# search in the skip text: a start found by a later search must be written to START (the run
+# reads its sample and rngseed there), not here.
+CASSCF_RERUN_RNGSEED_BASE = 2029
+CASSCF_RERUN_SAMPLES = tuple(range(20))
+CASSCF_RERUN_FIRST_HOP = None
 
 
 def _load(name):
@@ -168,8 +181,16 @@ def hopping_on(request, tmp_path_factory):
     method = request.param
     data = json.loads(START.read_text())["methods"][method]
     recorded = data.get("first_singlet_triplet_hop")
-    if recorded is None:
+    if method == "casscf" and recorded is None and CASSCF_RERUN_FIRST_HOP is None:
         # spec 5.1: reported BLOCKED to the owner, no window or setting changed; nothing to compare
+        base, samples = CASSCF_RERUN_RNGSEED_BASE, CASSCF_RERUN_SAMPLES
+        pytest.skip(
+            f"{method}: BLOCKED (spec 5.1): none of the Wigner samples "
+            f"{samples[0]}-{samples[-1]} has a singlet-triplet hop in SHARC's 200-step run, "
+            f"neither with rngseed {data['rngseed']} for every sample (Task 9) nor with rngseed "
+            f"{base} + k for sample k ({base}-{base + samples[-1]}; owner decision 2026-11-28)"
+        )
+    if recorded is None:
         pytest.skip(
             f"{method}: BLOCKED (spec 5.1): none of the Wigner samples "
             f"{data['samples_searched']} has a singlet-triplet hop in SHARC's 200-step run"

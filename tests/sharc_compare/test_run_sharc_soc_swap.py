@@ -6,6 +6,7 @@ writer produces from the model itself. The output.dat reduction uses the Task 1 
 (``tests/data/sharc/soc/output.dat``)."""
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -334,7 +335,9 @@ def test_our_run_does_not_halve_a_step_sharc_takes_whole(tmp_path):
 
 def _stub_search(monkeypatch, outcomes):
     """``search`` over the LVC model with ``run_sharc`` replaced: ``outcomes[sample]`` is
-    ("records", n_printed, active, active_sf) or ("raise", message)."""
+    ("records", n_printed, active, active_sf) or ("raise", message); returns the ``rngseed``
+    passed to ``run_sharc`` per sample."""
+    seeds: dict[int, int] = {}
     model = _lvc_model()
     start = _lvc_start(model)
     monkeypatch.setattr(swap, "SETTINGS", {**swap.SETTINGS, "lvc": {"singlets": 2, "triplets": 2}})
@@ -342,8 +345,9 @@ def _stub_search(monkeypatch, outcomes):
     monkeypatch.setattr(swap, "make_backend", lambda *a, **k: ModelBackend(model))
     monkeypatch.setattr(swap, "masses_per_coordinate", lambda s: model.masses)
 
-    def fake_run_sharc(provider, start, options, *, n_steps, work_dir, sharc_home):
+    def fake_run_sharc(provider, start, options, *, n_steps, work_dir, sharc_home, rngseed):
         sample = int(Path(work_dir).name.split("_")[1])
+        seeds[sample] = rngseed
         outcome = outcomes[sample]
         if outcome[0] == "raise":
             raise RuntimeError(outcome[1])
@@ -361,6 +365,17 @@ def _stub_search(monkeypatch, outcomes):
 
     monkeypatch.setattr(swap, "run_sharc", fake_run_sharc)
     monkeypatch.setattr(swap, "sharc_records", fake_records)
+    return seeds
+
+
+def _hop_at(step):
+    """Active diagonal and spin-free states of a full run with an S1 -> T1 hop at ``step``."""
+    full = swap.MAX_STEPS + 1
+    active = np.full(full, 4)
+    active[step:] = 6
+    active_sf = np.full(full, 1)
+    active_sf[step:] = 2
+    return ("records", full, active, active_sf)
 
 
 def test_the_search_stops_at_the_first_sample_with_a_singlet_triplet_hop(monkeypatch, tmp_path):
@@ -383,6 +398,104 @@ def test_the_search_stops_at_the_first_sample_with_a_singlet_triplet_hop(monkeyp
     assert [r["sample"] for r in report["runs"]] == [0, 1]
     assert report["found"] == {"sample": 1, "first_singlet_triplet_hop": 30}
     assert "stopped" not in report
+
+
+def test_the_search_uses_rngseed_2029_for_every_sample_by_default(monkeypatch, tmp_path):
+    full = swap.MAX_STEPS + 1
+    seeds = _stub_search(
+        monkeypatch,
+        {0: ("records", full, None, None), 1: ("records", full, None, None), 2: _hop_at(9)},
+    )
+    report = swap.search(
+        samples_h5=tmp_path / "unused.h5",
+        method="lvc",
+        sharc_home=tmp_path,
+        work_dir=tmp_path / "w",
+        out=tmp_path / "search.json",
+    )
+    assert seeds == {0: 2029, 1: 2029, 2: 2029}
+    assert [r["rngseed"] for r in report["runs"]] == [2029, 2029, 2029]
+    assert report["rngseed"] == 2029 and report["rngseed_per_sample"] is None
+    saved = json.loads((tmp_path / "search.json").read_text())
+    assert [r["rngseed"] for r in saved["runs"]] == [2029, 2029, 2029]
+
+
+def test_the_search_with_a_seed_per_sample_uses_base_plus_the_sample_index(monkeypatch, tmp_path):
+    """Owner decision 2026-11-28: sample k runs with ``rngseed`` BASE + k."""
+    full = swap.MAX_STEPS + 1
+    seeds = _stub_search(
+        monkeypatch,
+        {3: ("records", full, None, None), 4: ("records", full, None, None), 5: _hop_at(12)},
+    )
+    report = swap.search(
+        samples_h5=tmp_path / "unused.h5",
+        method="lvc",
+        sharc_home=tmp_path,
+        work_dir=tmp_path / "w",
+        out=tmp_path / "search.json",
+        first=3,
+        rngseed_per_sample=2029,
+    )
+    assert seeds == {3: 2032, 4: 2033, 5: 2034}
+    assert [(r["sample"], r["rngseed"]) for r in report["runs"]] == [
+        (3, 2032),
+        (4, 2033),
+        (5, 2034),
+    ]
+    assert report["rngseed"] is None and report["rngseed_per_sample"] == 2029
+    assert report["found"] == {"sample": 5, "first_singlet_triplet_hop": 12}
+    saved = json.loads((tmp_path / "search.json").read_text())
+    assert saved["found"] == report["found"]
+    assert [r["rngseed"] for r in saved["runs"]] == [2032, 2033, 2034]
+
+
+def test_the_search_ends_after_the_last_sample_without_a_verdict(monkeypatch, tmp_path):
+    """``last`` splits the search over workers: a range with no hop is neither found nor
+    stopped (the lowest index over all ranges decides)."""
+    full = swap.MAX_STEPS + 1
+    seeds = _stub_search(
+        monkeypatch, {k: ("records", full, None, None) for k in range(swap.SEARCH_SAMPLES)}
+    )
+    report = swap.search(
+        samples_h5=tmp_path / "unused.h5",
+        method="lvc",
+        sharc_home=tmp_path,
+        work_dir=tmp_path / "w",
+        out=tmp_path / "search.json",
+        first=10,
+        last=12,
+        rngseed_per_sample=2029,
+    )
+    assert sorted(seeds) == [10, 11, 12]
+    assert report["found"] is None and "stopped" not in report
+    assert report["first"] == 10 and report["last"] == 12
+
+
+@pytest.mark.parametrize("bad", [(-1, 19), (0, 20), (5, 4)], ids=["first", "last", "order"])
+def test_the_search_refuses_a_range_outside_samples_0_to_19(tmp_path, bad):
+    first, last = bad
+    with pytest.raises(ValueError, match="samples"):
+        swap.search(
+            samples_h5=tmp_path / "unused.h5",
+            method="casscf",
+            sharc_home=tmp_path,
+            work_dir=tmp_path / "w",
+            out=tmp_path / "search.json",
+            first=first,
+            last=last,
+        )
+
+
+def test_the_search_command_line_passes_the_seed_rule_and_the_range(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr(swap, "search", lambda **kwargs: seen.update(kwargs))
+    common = ["search", "--sharc-home", "/s", "--samples", "x.h5", "--method", "casscf"]
+    common += ["--work-dir", str(tmp_path), "--out", str(tmp_path / "o.json")]
+    swap.main(common)
+    assert seen["rngseed_per_sample"] is None and seen["first"] == 0
+    assert seen["last"] == swap.SEARCH_SAMPLES - 1
+    swap.main([*common, "--rngseed-per-sample", "2029", "--first", "10", "--last", "14"])
+    assert seen["rngseed_per_sample"] == 2029 and seen["first"] == 10 and seen["last"] == 14
 
 
 @pytest.mark.parametrize(
