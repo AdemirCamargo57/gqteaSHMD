@@ -41,7 +41,8 @@ Linux only.
     SA-CASSCF(4,3) 2S+2T and CIS 3S+3T hopping off over 41 steps, CIS hopping on over 85 steps
     through one singlet-triplet hop.
   - **Limitations:** the SA-CASSCF comparison with hopping is BLOCKED (no start sample hopped
-    in SHARC's runs; the owner's decision is pending), so that path is not compared with SHARC;
+    in SHARC's runs, neither with one shared seed nor, in the rerun the owner decided after
+    that result, with seed 2029 + k for sample k), so that path is not compared with SHARC;
     the CIS population differences vary between runs (up to 6.0e-6 against the bound 1e-5);
     the coupling term of the force is left out with triplets (its singlet part measured at
     most 1.5e-5 of the force on one trajectory); the spin-orbit operator and every spin-free
@@ -122,6 +123,11 @@ Linux only.
   it is **not** built into the stage: it corrects kinetic-energy-dependent censoring in a control
   test, and the real losses do depend on the S0 kinetic energy, but on the hot-S0 test the
   hold-in-S0 estimate stays less biased (USER_MANUAL 8.19).
+- The start search of the spin-orbit swap test (`tools/sharc_compare/run_sharc_soc_swap.py
+  search`) gained `--rngseed-per-sample BASE` (sample k runs with SHARC `rngseed` BASE + k; the
+  default stays 2029 for every sample) and `--last`; every run records its seed. The SA-CASSCF
+  search rerun with BASE 2029 (owner decision 2026-11-28, after the BLOCKED result) found no
+  start either (report `docs/superpowers/reports/2026-11-27-dynamics-soc.md`, section 5.5).
 
 ### Upgrade notes
 Every project with `analysis` results needs `--rerun-from analysis` (analysis stage version 4;
