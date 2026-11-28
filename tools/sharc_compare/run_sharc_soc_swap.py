@@ -40,6 +40,11 @@ Examples (WSL):
   python tools/sharc_compare/run_sharc_soc_swap.py search --sharc-home /home/ajc/sharc4-4.1 \\
       --samples ~/dynsoc_task9/samples/run/03_sampling/samples.h5 --method casscf \\
       --work-dir ~/dynsoc_task9/search/casscf --out ~/dynsoc_task9/search/casscf.json
+  # the same with rngseed 2029 + k for sample k (owner decision 2026-11-28), samples 0-9 only
+  python tools/sharc_compare/run_sharc_soc_swap.py search --sharc-home /home/ajc/sharc4-4.1 \\
+      --samples ~/dynsoc_task9/samples/run/03_sampling/samples.h5 --method casscf \\
+      --rngseed-per-sample 2029 --first 0 --last 9 \\
+      --work-dir ~/dynsoc_followup/search/w0 --out ~/dynsoc_followup/search/w0.json
 """
 
 from __future__ import annotations
@@ -513,14 +518,26 @@ def search(
     work_dir: Path,
     out: Path,
     first: int = 0,
+    last: int = SEARCH_SAMPLES - 1,
     threads: int = 8,
+    rngseed_per_sample: int | None = None,
 ) -> dict[str, Any]:
-    """SHARC's own runs (sharc.x on our provider, hopping on, ``rngseed`` 2029, 200 steps) on
-    samples ``first``, ``first + 1``, ... (at most sample 19) until one has a singlet-triplet hop;
-    every sample's result is written to ``out`` (JSON) as soon as it is known. A sample whose run
-    failed, or printed fewer than 201 steps without a singlet-triplet hop, is undetermined: it is
-    recorded with ``error``, ``stopped`` names it, and the search stops (it counts neither as "no
-    hop" nor as a reason to go on, because the rule takes the first sample by index)."""
+    """SHARC's own runs (sharc.x on our provider, hopping on, 200 steps) on samples ``first``,
+    ``first + 1``, ... ``last`` (at most sample 19) until one has a singlet-triplet hop; every
+    sample's result (with its ``rngseed``) is written to ``out`` (JSON) as soon as it is known.
+
+    ``rngseed`` is 2029 for every sample (Task 9), or ``rngseed_per_sample + k`` for sample k
+    when ``rngseed_per_sample`` is given (owner decision 2026-11-28, after the BLOCKED result of
+    Task 9: ``--rngseed-per-sample 2029``). ``first``/``last`` split the search over workers: the
+    start is the lowest sample over all ranges, so a range that ends without a hop is neither
+    found nor stopped. A sample whose run failed, or printed fewer than 201 steps without a
+    singlet-triplet hop, is undetermined: it is recorded with ``error``, ``stopped`` names it,
+    and the search stops (it counts neither as "no hop" nor as a reason to go on, because the
+    rule takes the first sample by index)."""
+    if not 0 <= first <= last < SEARCH_SAMPLES:
+        raise ValueError(
+            f"the search covers samples 0-{SEARCH_SAMPLES - 1}: got first {first}, last {last}"
+        )
     work_dir, out = Path(work_dir), Path(out)
     work_dir.mkdir(parents=True, exist_ok=True)
     options = dynamics_options(hopping="sharc", hop_energy="previous")
@@ -529,14 +546,18 @@ def search(
         "method": method,
         "samples_h5": str(samples_h5),
         "project_seed": PROJECT_SEED,
-        "rngseed": SHARC_RNGSEED,
+        "rngseed": SHARC_RNGSEED if rngseed_per_sample is None else None,
+        "rngseed_per_sample": rngseed_per_sample,
+        "first": first,
+        "last": last,
         "max_steps": MAX_STEPS,
         "runs": [],
         "found": None,
     }
     from gqteashmd.trajectory.model import BackendModel
 
-    for sample in range(first, SEARCH_SAMPLES):
+    for sample in range(first, last + 1):
+        rngseed = SHARC_RNGSEED if rngseed_per_sample is None else rngseed_per_sample + sample
         start = read_start(samples_h5, sample)
         backend = make_backend(
             method, start, work_dir / f"sample_{sample:02d}_backend", threads=threads
@@ -545,7 +566,7 @@ def search(
             BackendModel(backend, masses_per_coordinate(start), coupling="overlap")
         )
         started = time.perf_counter()
-        entry: dict[str, Any] = {"sample": sample}
+        entry: dict[str, Any] = {"sample": sample, "rngseed": rngseed}
         try:
             traj = run_sharc(
                 model,
@@ -554,6 +575,7 @@ def search(
                 n_steps=MAX_STEPS,
                 work_dir=work_dir / f"sample_{sample:02d}",
                 sharc_home=sharc_home,
+                rngseed=rngseed,
             )
             records = sharc_records(traj, n, m)
             hops = singlet_triplet_hops(records, n)
@@ -599,7 +621,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     s.add_argument("--work-dir", required=True)
     s.add_argument("--out", required=True)
     s.add_argument("--first", type=int, default=0)
+    s.add_argument("--last", type=int, default=SEARCH_SAMPLES - 1)
     s.add_argument("--threads", type=int, default=8)
+    s.add_argument(
+        "--rngseed-per-sample",
+        type=int,
+        default=None,
+        metavar="BASE",
+        help=f"sample k runs with rngseed BASE + k (default: {SHARC_RNGSEED} for every sample)",
+    )
     args = p.parse_args(argv)
     search(
         samples_h5=Path(args.samples).expanduser(),
@@ -608,7 +638,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         work_dir=Path(args.work_dir).expanduser(),
         out=Path(args.out).expanduser(),
         first=args.first,
+        last=args.last,
         threads=args.threads,
+        rngseed_per_sample=args.rngseed_per_sample,
     )
 
 
