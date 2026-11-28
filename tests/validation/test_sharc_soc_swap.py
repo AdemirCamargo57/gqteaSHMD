@@ -188,7 +188,8 @@ def hopping_on(request, tmp_path_factory):
             f"{method}: BLOCKED (spec 5.1): none of the Wigner samples "
             f"{samples[0]}-{samples[-1]} has a singlet-triplet hop in SHARC's 200-step run, "
             f"neither with rngseed {data['rngseed']} for every sample (Task 9) nor with rngseed "
-            f"{base} + k for sample k ({base}-{base + samples[-1]}; owner decision 2026-11-28)"
+            f"{base} + k for sample k ({base}-{base + samples[-1]}; owner decision 2026-11-28); "
+            "accepted as not compared with SHARC (owner decision 2026-11-28)"
         )
     if recorded is None:
         pytest.skip(

@@ -42,7 +42,8 @@ Linux only.
     through one singlet-triplet hop.
   - **Limitations:** the SA-CASSCF comparison with hopping is BLOCKED (no start sample hopped
     in SHARC's runs, neither with one shared seed nor, in the rerun the owner decided after
-    that result, with seed 2029 + k for sample k), so that path is not compared with SHARC;
+    that result, with seed 2029 + k for sample k), so that path is not compared with SHARC (accepted by the
+    owner, 2026-11-28);
     the CIS population differences vary between runs (up to 6.0e-6 against the bound 1e-5);
     the coupling term of the force is left out with triplets (its singlet part measured at
     most 1.5e-5 of the force on one trajectory); the spin-orbit operator and every spin-free
