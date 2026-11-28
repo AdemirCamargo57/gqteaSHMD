@@ -59,7 +59,9 @@ THREADS = 8
 # was seen; the rule, fixed before any run: samples 0-19 in index order, the first whose SHARC run
 # has a singlet-triplet hop within 200 steps, else BLOCKED). Recorded by that search
 # (tools/sharc_compare/run_sharc_soc_swap.py search --rngseed-per-sample 2029): no hop of any
-# kind in samples 0-19, so no start (None) and (b) stays BLOCKED.
+# kind in samples 0-19, so no start (None) and (b) stays BLOCKED. These constants only name the
+# search in the skip text: a start found by a later search must be written to START (the run
+# reads its sample and rngseed there), not here.
 CASSCF_RERUN_RNGSEED_BASE = 2029
 CASSCF_RERUN_SAMPLES = tuple(range(20))
 CASSCF_RERUN_FIRST_HOP = None
