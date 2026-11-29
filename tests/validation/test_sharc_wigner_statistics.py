@@ -15,7 +15,7 @@ from gqteashmd.electronic.base import MoleculeSpec
 from gqteashmd.electronic.pyscf_backend import PySCFBackend
 from gqteashmd.vib.harmonic import harmonic_analysis
 from gqteashmd.vib.molden import format_molden
-from gqteashmd.vib.wigner import sample_wigner
+from gqteashmd.vib.wigner import mode_widths, sample_wigner
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools" / "sharc_compare"
 
@@ -85,35 +85,8 @@ def _compare(name, ours, theirs, report):
     return abs(ours.mean() - theirs.mean()) / se, p, abs(z_std)
 
 
-SHARC_THERMAL_DIFFERENCE = (
-    "SHARC 4.1 wigner.py -t is not the exact thermal Wigner function: at 3000 K (coth factor 2.09 "
-    "for the bend, 1.32 and 1.28 for the stretches) its normal-coordinate variances are 1-8 % "
-    "below c/(2 omega) and slightly heavy-tailed (kurtosis 3.04-3.12; measured by projecting "
-    "10000 of its samples onto our modes, seeds 11 and 12), while at T = 0 they match exactly. "
-    "Measured here: HOH angle KS p 7e-4, std ratio 1.042 (+2.5 SE). Ours follows the exact "
-    "Gaussian (unit tests; the stage's Gamma check). At 1000 K (coth 1.004-1.09) the difference "
-    "is below the resolution of 2000 samples."
-)
-
-
-# 3000 K is the discriminating thermal case for water: there the comparison fails because of the
-# documented difference above (deterministic seeds, so the expected failure is strict).
-@pytest.mark.parametrize(
-    ("temperature_K", "sharc_args"),
-    [
-        (0.0, ()),
-        (1000.0, ("-t", "1000")),
-        pytest.param(
-            3000.0,
-            ("-t", "3000"),
-            marks=pytest.mark.xfail(strict=True, reason=SHARC_THERMAL_DIFFERENCE),
-        ),
-    ],
-)
-def test_wigner_statistics_match_sharc(tmp_path, temperature_K, sharc_args):
-    run_wigner = _load("run_wigner")
-    initconds = _load("initconds")
-
+def _water():
+    """Coordinates (bohr), masses (amu) and the RHF/STO-3G harmonic analysis of water."""
     settings = ElectronicSection.model_validate(
         {
             "method": "tda",
@@ -126,22 +99,37 @@ def test_wigner_statistics_match_sharc(tmp_path, temperature_K, sharc_args):
     coords = GEOMETRY_ANGSTROM * ANGSTROM_TO_BOHR
     masses = np.array([isotope_mass(s) for s in SYMBOLS])
     backend = PySCFBackend(MoleculeSpec(SYMBOLS), settings)
-    analysis = harmonic_analysis(masses, coords, backend.ground_state_hessian(coords))
+    return coords, masses, harmonic_analysis(masses, coords, backend.ground_state_hessian(coords))
+
+
+def _sharc_initconds(tmp_path, coords, analysis, n_samples, extra_args):
+    """Run SHARC's wigner.py on our Molden file and parse its `initconds`."""
     molden = tmp_path / "freq.molden"
     molden.write_text(
         format_molden(SYMBOLS, coords, analysis.frequencies_cm1, analysis.modes_cartesian)
     )
-
-    created = run_wigner.run_wigner(
+    created = _load("run_wigner").run_wigner(
         Path(os.environ["SHARC_HOME"]),
         os.environ["SHARC_PYTHON"],
         molden,
-        2000,
+        n_samples,
         tmp_path / "sharc",
-        extra_args=("-r", "7", *sharc_args),
+        extra_args=extra_args,
     )
     path = next(p for p in created if p.name == "initconds")
-    sharc = initconds.parse_initconds(path.read_text())
+    return _load("initconds").parse_initconds(path.read_text())
+
+
+# At 3000 K SHARC's wigner.py -t is not the exact thermal Wigner function, and this comparison
+# cannot be relied on to show it; test_sharc_thermal_widths_against_the_exact_ones tests the
+# difference directly.
+@pytest.mark.parametrize(
+    ("temperature_K", "sharc_args"),
+    [(0.0, ()), (1000.0, ("-t", "1000"))],
+)
+def test_wigner_statistics_match_sharc(tmp_path, temperature_K, sharc_args):
+    coords, masses, analysis = _water()
+    sharc = _sharc_initconds(tmp_path, coords, analysis, 2000, ("-r", "7", *sharc_args))
 
     ours = sample_wigner(
         masses,
@@ -208,3 +196,67 @@ def test_wigner_statistics_match_sharc(tmp_path, temperature_K, sharc_args):
     assert l_ours.max() < 1e-3
     assert l_sharc.max() < 1e-3
     assert p_ours.max() < 1e-8
+
+
+# SHARC 4.1 wigner.py -t is not the exact thermal Wigner function. Measured before this test was
+# written (2026-11-29, `~/wigner_projection_50k.json` in WSL; the rule below was fixed after the
+# 10000-sample numbers and before the 50000-sample runs): with 50000 SHARC samples the bend's
+# variance at 3000 K is 0.939-0.950 of c/(2 omega), z -8.06 to -10.06 over seeds 7-16, kurtosis
+# 3.10-3.16; at T = 0 every mode is within 1.83 SE over seeds 7-11. The two stretches are 1-3 %
+# low (z -1.7 to -5.2), too close to the resolution to assert. Until 2026-11-29 this difference
+# was a strict xfail of the 2000-sample comparison above, which failed only by chance: over seeds
+# 7-16 that comparison fails in 0 of 10 runs (2 of 10 with 10000 SHARC samples), and the mode
+# sign convention changed the draw of seed 7. Ours follows the exact Gaussian (unit tests; the
+# stage's Gamma check).
+THERMAL_SAMPLES = 50000
+THERMAL_SEED = "7"
+DEFICIT_Z = -4.0
+CONTROL_Z = 4.0
+
+
+@pytest.mark.parametrize("temperature_K", [0.0, 3000.0])
+def test_sharc_thermal_widths_against_the_exact_ones(tmp_path, temperature_K):
+    """SHARC's normal-coordinate variances against c/(2 omega): exact at 0 K, low at 3000 K."""
+    coords, masses, analysis = _water()
+    thermal = ("-t", str(int(temperature_K))) if temperature_K else ()
+    sharc = _sharc_initconds(
+        tmp_path, coords, analysis, THERMAL_SAMPLES, ("-r", THERMAL_SEED, *thermal)
+    )
+    sampled = analysis.frequencies_cm1 > 10.0
+    modes = analysis.modes_mass_weighted[:, sampled]
+    omega = analysis.frequencies_cm1[sampled] / HARTREE_IN_CM1
+    # The inverse of sample_wigner's x = x0 + (q @ L.T) / sqrt(m): SHARC reads our geometry and
+    # modes from the Molden file, so its samples are in the same frame.
+    root = np.sqrt(np.repeat(masses * DALTON_IN_ME, 3))
+    q = ((sharc["positions_bohr"] - coords[None]).reshape(THERMAL_SAMPLES, -1) * root) @ modes
+    exact = mode_widths(omega, temperature_K)[0] ** 2
+    var = q.var(axis=0, ddof=1)
+    m4 = np.mean((q - q.mean(axis=0)) ** 4, axis=0)
+    z = (var - exact) / np.sqrt((m4 - var**2) / THERMAL_SAMPLES)
+    print(
+        f"\nT = {temperature_K} K, frequencies cm-1 {analysis.frequencies_cm1[sampled]}"
+        f"\nvariance / exact {var / exact}\nz {z}\nkurtosis {m4 / var**2}"
+    )
+    if temperature_K == 0.0:  # the projection's control: SHARC is exact at T = 0
+        assert np.all(np.abs(z) < CONTROL_Z), z
+        return
+    bend = int(np.argmin(analysis.frequencies_cm1[sampled]))
+    assert z[bend] < DEFICIT_Z, z
+    # Report only: the internal-coordinate comparison with our sampler at this temperature.
+    ours = _internal(
+        sample_wigner(
+            masses,
+            coords,
+            analysis.frequencies_cm1,
+            analysis.modes_mass_weighted,
+            n_samples=20000,
+            temperature_K=temperature_K,
+            low_frequency_cutoff_cm1=10.0,
+            rng=np.random.default_rng(1),
+        ).positions_bohr
+    )
+    theirs = _internal(sharc["positions_bohr"])
+    report = []
+    for key in ours:
+        _compare(key, ours[key], theirs[key], report)
+    print("\n".join(report))
