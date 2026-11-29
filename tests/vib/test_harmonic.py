@@ -144,3 +144,13 @@ def test_two_equal_largest_components_do_not_let_round_off_choose_the_sign():
     b = canonical_mode_signs(base - nudge)
     assert a[1, 0] > 0 and b[1, 0] > 0
     np.testing.assert_allclose(a, b, rtol=0, atol=1e-12)
+
+
+def test_a_small_leading_component_does_not_fix_the_sign():
+    # The first component is negative but below 0.1 of the largest, so the sign comes from the
+    # next one (0.8 > 0) and the mode is kept: a "first nonzero component" rule would flip it.
+    from gqteashmd.vib.harmonic import canonical_mode_signs
+
+    column = np.array([-0.05, 0.0, 0.8, -0.6])[:, None]
+    np.testing.assert_array_equal(canonical_mode_signs(column), column)
+    np.testing.assert_array_equal(canonical_mode_signs(-column), column)
