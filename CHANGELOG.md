@@ -136,6 +136,22 @@ Linux only.
   search rerun with BASE 2029 (owner decision 2026-11-28, after the BLOCKED result) found no
   start either (report `docs/superpowers/reports/2026-11-27-dynamics-soc.md`, section 5.5).
 
+### Tests and CI
+- CI installs the exact environment of `environment.lock.txt` instead of solving the loose
+  `environment.yml` (`.github/workflows/ci.yml`). CI on `main` had failed on every run since
+  2026-11-26 without a code cause: the same tree passed at 03:20 and failed at 08:52 that day,
+  because a fresh solve brought new conda-forge builds (failures: a crash with exit 132,
+  SIGILL; the water end-to-end dynamics test; the censoring report check). A nightly job
+  `drift` (also on manual dispatch) still runs the fast tests on a fresh `environment.yml`
+  and records the package versions; it reports only and does not fail the workflow.
+- The censoring report check compares the fit biases `tau_bias_fs`, `t0_bias_fs` to 1e-6 fs
+  absolute instead of 1e-6 relative (a bias is a small difference of numbers near 80 fs).
+- The SHARC 3000 K Wigner case (USER_MANUAL 8.8) is a direct test of SHARC's deficit: 50000
+  SHARC samples projected onto our modes, the bend's variance more than 4 SE below
+  c/(2 omega) (measured 0.939-0.950, z -8.1 to -10.1 over ten seeds), with T = 0 as the
+  control. It replaces the strict xfail of the 2000-sample comparison, which failed only by
+  chance (0 of 10 seeds) and passed after the mode sign convention changed its draw.
+
 ### Upgrade notes
 Every project with `sampling` results needs `--rerun-from sampling` (sampling stage version 2,
 the mode sign convention): the samples are redrawn and every later stage is recomputed; the
