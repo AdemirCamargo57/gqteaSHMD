@@ -241,3 +241,31 @@ def test_residual_momentum_is_reported_as_a_program_error(tmp_path, write_input)
         result["max_linear_momentum_au"] = 1.0
     with pytest.raises(StageFailedError, match="Total momentum was not removed"):
         stage.finalize(ctx, results)
+
+
+def test_the_stage_version_is_two():
+    # version 2: the modes read from frequencies.h5 get the sign convention before the draw
+    assert SamplingStage.version == 2
+
+
+def test_the_signs_of_the_modes_in_frequencies_h5_do_not_change_the_samples(tmp_path, write_input):
+    ctx_a = _context(tmp_path / "a", write_input, seed=5)
+    ctx_b = _context(tmp_path / "b", write_input, seed=5)
+    analysis = harmonic_analysis(MASSES, COORDS, _water_hessian())
+    flips = np.array([-1.0, 1.0, -1.0])  # two of the three water modes mirrored
+    write_frequencies_h5(
+        ctx_b.upstream_dir("frequencies") / "frequencies.h5",
+        symbols=SYMBOLS,
+        masses_amu=MASSES,
+        coords_bohr=COORDS,
+        hessian=_water_hessian(),
+        analysis=dataclasses.replace(
+            analysis,
+            modes_mass_weighted=analysis.modes_mass_weighted * flips,
+            modes_cartesian=analysis.modes_cartesian * flips,
+        ),
+    )
+    for ctx in (ctx_a, ctx_b):
+        stage, results = _run(ctx)
+        stage.finalize(ctx, results)
+    np.testing.assert_allclose(_positions(ctx_a), _positions(ctx_b), rtol=0, atol=1e-12)

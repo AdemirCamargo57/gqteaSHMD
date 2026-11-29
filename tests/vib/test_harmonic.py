@@ -96,3 +96,61 @@ def test_clearly_bent_triatomic_is_nonlinear():
     result = harmonic_analysis(masses, coords, np.zeros((9, 9)))
     assert not result.linear and result.n_external == 6
     assert result.frequencies_cm1.shape == (3,)
+
+
+def _first_significant(column):
+    """Index of the first component of at least SIGN_COMPONENT_FRACTION of the largest one."""
+    from gqteashmd.vib.harmonic import SIGN_COMPONENT_FRACTION
+
+    size = np.abs(column)
+    return int(np.flatnonzero(size >= SIGN_COMPONENT_FRACTION * size.max())[0])
+
+
+def test_every_mode_has_its_first_significant_component_positive():
+    rng = np.random.default_rng(3)
+    masses = np.array([15.994915, 1.007825, 1.007825, 12.0])
+    coords = rng.normal(size=(4, 3)) * 1.5
+    a = rng.normal(size=(12, 12))
+    result = harmonic_analysis(masses, coords, a @ a.T * 0.05)
+    assert result.modes_mass_weighted.shape[1] == 6
+    for column in result.modes_mass_weighted.T:  # the convention is on the mass-weighted modes
+        assert column[_first_significant(column)] > 0
+    # the Cartesian modes are positive multiples of M^-1/2 l, so they carry the same signs
+    ratio = result.modes_cartesian / (
+        result.modes_mass_weighted / np.sqrt(np.repeat(masses, 3))[:, None]
+    )
+    assert np.all(ratio > 0)
+
+
+def test_canonical_mode_signs_undoes_any_sign_flip():
+    from gqteashmd.vib.harmonic import canonical_mode_signs
+
+    rng = np.random.default_rng(4)
+    modes = np.linalg.qr(rng.normal(size=(9, 3)))[0]
+    flips = np.array([1.0, -1.0, -1.0])
+    np.testing.assert_array_equal(canonical_mode_signs(modes), canonical_mode_signs(modes * flips))
+    assert canonical_mode_signs(np.zeros((9, 0))).shape == (9, 0)
+
+
+def test_two_equal_largest_components_do_not_let_round_off_choose_the_sign():
+    # The antisymmetric stretch of a symmetric molecule has two largest components of equal size
+    # and opposite sign: a rule on the largest component would let 1e-13 of noise pick the sign.
+    from gqteashmd.vib.harmonic import canonical_mode_signs
+
+    base = np.array([0.0, 0.3, -0.6, 0.0, 0.6, 0.2])[:, None]
+    nudge = np.zeros_like(base)
+    nudge[2], nudge[4] = 1e-13, -1e-13
+    a = canonical_mode_signs(base + nudge)
+    b = canonical_mode_signs(base - nudge)
+    assert a[1, 0] > 0 and b[1, 0] > 0
+    np.testing.assert_allclose(a, b, rtol=0, atol=1e-12)
+
+
+def test_a_small_leading_component_does_not_fix_the_sign():
+    # The first component is negative but below 0.1 of the largest, so the sign comes from the
+    # next one (0.8 > 0) and the mode is kept: a "first nonzero component" rule would flip it.
+    from gqteashmd.vib.harmonic import canonical_mode_signs
+
+    column = np.array([-0.05, 0.0, 0.8, -0.6])[:, None]
+    np.testing.assert_array_equal(canonical_mode_signs(column), column)
+    np.testing.assert_array_equal(canonical_mode_signs(-column), column)

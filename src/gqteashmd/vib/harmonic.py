@@ -8,6 +8,12 @@
     omega = sqrt(lambda / m_e-per-amu) (atomic units);  nu~ = omega * HARTREE_IN_CM1  (cm^-1)
     l = Q v (mass-weighted, orthonormal);  x = M^-1/2 l;  reduced mass mu = 1 / |x|^2 (amu)
 Imaginary frequencies (lambda < 0) are reported as negative wavenumbers.
+Sign convention (`canonical_mode_signs`): an eigenvector's sign is arbitrary and can differ
+between two runs of the same input, so each mode is signed so that its first component (in
+atom and x, y, z order) of at least SIGN_COMPONENT_FRACTION of its largest component is positive.
+Round-off cannot flip that component, unlike the largest one, which symmetric modes often share
+with an equal component of opposite sign. Degenerate modes are not fixed: their basis is any
+rotation within the degenerate subspace, not only a sign.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ from gqteashmd.core.units import DALTON_IN_ME, HARTREE_IN_CM1
 
 LINEAR_INERTIA_RATIO = 1e-3  # I_min / I_max below which a molecule is treated as linear
 _ATOM_MOMENT_AMU_BOHR2 = 1e-8  # largest moment below which the system is a single point
+SIGN_COMPONENT_FRACTION = 0.1  # the component that fixes a mode's sign, relative to its largest
 
 
 @dataclass(frozen=True, eq=False)
@@ -32,6 +39,16 @@ class HarmonicAnalysis:
     linear: bool
     n_external: int
     external_residual_cm1: float
+
+
+def canonical_mode_signs(modes: ArrayLike) -> np.ndarray:
+    """The modes (one per column) with the sign convention of the module docstring applied."""
+    modes = np.array(modes, dtype=float)
+    for k in range(modes.shape[1]):
+        size = np.abs(modes[:, k])
+        if size.max() > 0 and modes[np.argmax(size >= SIGN_COMPONENT_FRACTION * size.max()), k] < 0:
+            modes[:, k] = -modes[:, k]
+    return modes
 
 
 def _wavenumbers(eigenvalues: np.ndarray) -> np.ndarray:
@@ -88,7 +105,7 @@ def harmonic_analysis(
     q_full, _ = np.linalg.qr(np.hstack([d, np.eye(n3)]))
     q = q_full[:, n_external:n3]
     eigenvalues, vectors = np.linalg.eigh(q.T @ h_mw @ q)
-    modes_mw = q @ vectors
+    modes_mw = canonical_mode_signs(q @ vectors)
     cartesian = modes_mw / root3[:, None]
     norms = np.linalg.norm(cartesian, axis=0)
     residual = _wavenumbers(np.linalg.eigvalsh(d.T @ h_mw @ d)) if n_external else np.zeros(0)

@@ -106,6 +106,12 @@ Linux only.
     couplings are exactly zero. Use overlaps.
 
 ### Changed
+- The normal modes get a sign convention (`vib/harmonic.py:canonical_mode_signs`; USER_MANUAL
+  8.7, 8.8): each mass-weighted mode is signed so that its first component of at least 0.1 of
+  its largest one is positive. The `sampling` stage applies it to the modes it reads (stage
+  version 2), so fresh projects from the same input now give the same Wigner samples to
+  round-off: the two H2CS projects whose samples were 0.73 bohr apart (3 of 6 modes mirrored)
+  give samples equal to 9.0e-11 bohr (a check by hand). Degenerate modes are not fixed.
 - `analysis` stage version 4 (USER_MANUAL 8.13, 8.19):
   - With no complete trajectory, the analysis horizon is capped at the last grid time at which
     any trajectory is observed. Before, the censored curve was held constant up to `tmax_fs`.
@@ -131,6 +137,10 @@ Linux only.
   start either (report `docs/superpowers/reports/2026-11-27-dynamics-soc.md`, section 5.5).
 
 ### Upgrade notes
+Every project with `sampling` results needs `--rerun-from sampling` (sampling stage version 2,
+the mode sign convention): the samples are redrawn and every later stage is recomputed; the
+Hessian stays. `gqteashmd run` stops with exit 3 until then.
+
 Every project with `analysis` results needs `--rerun-from analysis` (analysis stage version 4;
 seconds, the trajectories stay). `gqteashmd run` stops with exit 3 until then.
 

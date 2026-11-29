@@ -17,6 +17,7 @@ from gqteashmd.stages.base import Stage, StageContext, TaskSpec
 from gqteashmd.util.fileio import write_json_atomic
 from gqteashmd.util.seeds import task_rng
 from gqteashmd.vib.artifacts import format_samples_xyz, read_frequencies_h5, write_samples_h5
+from gqteashmd.vib.harmonic import canonical_mode_signs
 from gqteashmd.vib.wigner import sample_wigner
 
 log = logging.getLogger("gqteashmd.stages.sampling")
@@ -49,7 +50,9 @@ def _momenta(
 
 class SamplingStage(Stage):
     name = "sampling"
-    version = 1
+    # 2: the modes get the sign convention of vib/harmonic.py before the draw, so the samples do
+    # not depend on the arbitrary eigenvector signs of the frequencies.h5 they were read from
+    version = 2
     depends_on = ("frequencies",)
     config_sections = ("sampling",)
     required_modules = ("h5py>=3.9",)
@@ -75,7 +78,7 @@ class SamplingStage(Stage):
             data["masses_amu"],
             data["coords_bohr"],
             data["frequencies_cm1"],
-            data["modes_mass_weighted"],
+            canonical_mode_signs(data["modes_mass_weighted"]),
             n_samples=options.n_samples,
             temperature_K=options.temperature_K,
             low_frequency_cutoff_cm1=options.low_frequency_cutoff_cm1,
