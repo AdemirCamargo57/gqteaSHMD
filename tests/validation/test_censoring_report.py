@@ -73,11 +73,19 @@ def test_poisson_interval_brackets_the_rate():
     assert cr.poisson_rate_interval(0, 2.0)[0] == 0.0
 
 
-def _close(a, b, rel):
+def _close(a, b, rel, abs_=1e-12):
     if a is None or b is None:
         assert a is None and b is None
     else:
-        assert a == pytest.approx(b, rel=rel, abs=1e-12)
+        assert a == pytest.approx(b, rel=rel, abs=abs_)
+
+
+# The fit biases are the mean fitted value minus the truth (tau about 80 fs), a small
+# difference of nearly equal numbers, so a relative bound on them asks for about 1e-10 of
+# tau. The fit is not that reproducible across BLAS/LAPACK builds: 1.2e-8 fs here over five
+# OpenBLAS kernels, 3.6e-8 fs (1.0e-6 relative) on the CI runner. A change to an estimator
+# moves the biases by orders of magnitude more than this bound.
+FIT_BIAS_ABS_FS = 1e-6
 
 
 @pytest.mark.parametrize("hot,key", [(False, "artificial"), (True, "sensitivity")])
@@ -88,8 +96,8 @@ def test_the_four_estimators_are_unchanged_by_the_ipcw_addition(hot, key):  # sp
         a, b = new["estimators"][name], old["estimators"][name]
         _close(a["max_bias_over_se"], b["max_bias_over_se"], 1e-9)
         _close(a["max_abs_bias"], b["max_abs_bias"], 1e-9)
-        _close(a["tau_bias_fs"], b["tau_bias_fs"], 1e-6)
-        _close(a["t0_bias_fs"], b["t0_bias_fs"], 1e-6)
+        _close(a["tau_bias_fs"], b["tau_bias_fs"], 0.0, FIT_BIAS_ABS_FS)
+        _close(a["t0_bias_fs"], b["t0_bias_fs"], 0.0, FIT_BIAS_ABS_FS)
         assert a["fits_failed"] == b["fits_failed"]
     assert "ipcw" in new["estimators"] and new["ipcw_fit"]["failures"] == 0
     assert ("ipcw_wins" in new) is hot and ("verdict_good" in new) is (not hot)
