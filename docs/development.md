@@ -53,6 +53,17 @@ Do not copy, translate or adapt code from SHARC 4.1. Implement from the literatu
 SHARC may only be executed as a black box by scripts in `tools/sharc_compare/` (comparison
 tests, marker `sharc`), never imported by `gqteashmd`.
 
+## Continuous integration
+`.github/workflows/ci.yml` runs in an `oraclelinux:9` container. The job `test` installs the
+exact environment of `environment.lock.txt` (the tested and released one) and runs the lint,
+mypy, the fast and the slow tests. **When `environment.yml` changes, export a new lock**
+(`conda list -n gqteashmd-dev --explicit --md5 > environment.lock.txt`) in the same branch,
+or CI keeps testing the old environment. The nightly job `drift` (also started by hand with
+"Run workflow") solves `environment.yml` afresh, writes the package versions as a notice
+annotation and runs the fast tests; it reports only and never fails the workflow. Failures and
+the drift versions are readable without a login as annotations:
+`https://api.github.com/repos/AdemirCamargo57/gqteaSHMD/check-runs/<job id>/annotations`.
+
 ## Making a release
 (Release spec `docs/superpowers/specs/2026-11-25-release-0.1.0-design.md`, section 5.)
 
