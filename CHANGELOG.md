@@ -5,6 +5,13 @@ Linux only.
 
 ## Unreleased
 
+### Documentation
+- A usage guide for students on the project website, `docs/student-guide.html`, linked from
+  the home page: which results can be trusted today, install, a first run, the choice of method,
+  the dynamics settings, the result files to read, the checklist before a lifetime is reported,
+  and the exit codes. The site tests check its links and manual anchors and that it names the
+  current release.
+
 ## 0.2.0 - 2026-11-29
 
 ### Added
