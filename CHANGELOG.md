@@ -3,7 +3,7 @@
 All notable changes to gqteashmd. Versions follow SemVer 0.x; the program is
 Linux only.
 
-## Unreleased
+## 0.2.0 - 2026-11-29
 
 ### Added
 - The `dynamics` stage with triplets and spin-orbit coupling (triplets and SOC, sub-project 3;

@@ -42,7 +42,7 @@
         <div class="download">
           <a id="download-btn" class="btn-download" href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/latest">
             <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span id="download-label">Get gqteashmd 0.1.0</span>
+            <span id="download-label">Get gqteashmd 0.2.0</span>
           </a>
           <p class="download-meta" id="download-meta">Linux only. Free and open source, MIT license.</p>
           <p class="download-links"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases">Release notes and earlier versions</a></p>
@@ -100,6 +100,7 @@
             <li><code>frequencies</code>: the S0 Hessian, analytic for SCF methods or by finite differences for SA-CASSCF; normal modes and a Molden file</li>
             <li>Electronic structure from PySCF: SCF, state-averaged CASSCF, TDA, TDDFT, CIS and TDHF; energies, analytic gradients and transition dipoles</li>
             <li>A fixed start for SA-CASSCF: every fresh solve begins from a reference solution at the stage's reference geometry</li>
+            <li>Triplet states (SA-CASSCF, TDA, TDDFT) and their spin-orbit couplings, from the exact two-electron mean-field operator or from effective nuclear charges (H, C, O and S)</li>
           </ul>
         </div>
 
@@ -109,7 +110,7 @@
             <li><code>sampling</code>: harmonic Wigner sampling with exact thermal widths; linear and angular momentum removed; an exact energy check per mode</li>
             <li><code>excitations</code>: vertical excitation energies and oscillator strengths at every sample, and the absorption spectrum as a CSV file</li>
             <li><code>selection</code>: the initial state of every trajectory, by bright-state selection (weight f/dE&sup2; or f) in an energy window, or a fixed state</li>
-            <li>Reproducible: every random number derives from <code>project.seed</code>, so the same seed and the same frequencies give the same samples, also after a restart (across fresh projects the normal-mode signs can flip)</li>
+            <li>Reproducible: every random number derives from <code>project.seed</code>, and the normal modes have a fixed sign, so the same seed gives the same samples, also after a restart and in a fresh project (degenerate modes excepted)</li>
           </ul>
         </div>
 
@@ -118,6 +119,7 @@
           <ul class="tool-list">
             <li>SHARC-type or Tully (FSSH) hopping, with velocity adjustment and the energy-based decoherence correction</li>
             <li>Couplings from wavefunction overlaps (local diabatization, every method) or SA-CASSCF nonadiabatic couplings</li>
+            <li>Triplet states and spin-orbit coupling: hopping between the eigenstates of the spin-orbit Hamiltonian, with overlap couplings, and singlet and triplet populations</li>
             <li>Step rejection: an unreliable step (a failed calculation, a small overlap, an energy jump, a changed CASSCF start) is redone with halved steps</li>
             <li>A restart after every accepted step; an outcome for every trajectory (finished, energy drift, overlap or electronic failure, electronic discontinuity)</li>
             <li>Raise <code>tmax_fs</code> and run again to extend the finished trajectories</li>
@@ -130,7 +132,8 @@
           <ul class="tool-list">
             <li>Classical and quantum state populations with 95 % intervals</li>
             <li>The censored estimator by default: a trajectory that ended early still counts up to its end (Aalen-Johansen), and the complete-trajectory rule is reported beside it</li>
-            <li>A delayed mono-exponential fit (delay t0 and lifetime tau) with bootstrap intervals</li>
+            <li>A delayed mono-exponential fit (delay t0 and lifetime tau) with bootstrap intervals; the complete, censored and hold-in-S0 lifetimes reported side by side as a range</li>
+            <li>Singlet-triplet transitions counted when the dynamics has triplets</li>
             <li>Hop statistics, first arrival in S0, energy drift and energy-jump diagnostics</li>
             <li>A warning below 50 trajectories: in a synthetic test, the 95 % lifetime interval reached 90 % coverage from 50 trajectories on</li>
             <li>Results as CSV, HDF5, JSON and a Markdown report</li>
@@ -143,7 +146,7 @@
   <section id="new" class="section section-alt">
     <div class="wrap feature-grid">
       <div class="feature-text">
-        <p class="feature-tag">First release, 0.1.0</p>
+        <p class="feature-tag">Release 0.2.0</p>
         <h2>One input file, one command</h2>
         <p>The input on the right is the real input of the 100-trajectory ethylene ensemble shown on this page. Everything not written in it takes its documented default (the populations figure below was computed with the complete-trajectory rule, <code>estimator = "complete"</code>, not today's default). <code>gqteashmd run input.toml</code> then runs every stage to the end.</p>
         <ul class="feature-list">
@@ -291,7 +294,7 @@ dt_fs = 0.5
   <section id="checked" class="section">
     <div class="wrap">
       <h2>How it was checked</h2>
-      <p class="section-intro">gqteashmd is research software at version 0.1. Each result below is marked by how it was checked, and each card links to the manual section with the numbers.</p>
+      <p class="section-intro">gqteashmd is research software at version 0.2. Each result below is marked by how it was checked, and each card links to the manual section with the numbers.</p>
       <ul class="badge-key">
         <li><span class="badge badge-test">Test</span> an automated test fails when the bound is missed</li>
         <li><span class="badge badge-pre">Pre-registered</span> a pass rule fixed before the run, checked by a tool run by hand</li>
@@ -305,6 +308,8 @@ dt_fs = 0.5
           <ul class="result-list">
             <li>Energies, gradients and nonadiabatic couplings against SHARC 4.1 (ethylene SA2-CASSCF(2,2)/6-31G*): 1.4e-8 Eh, 1.4e-8 Eh/bohr, 9.1e-8 1/bohr up to sign <span class="badge badge-test">Test</span></li>
             <li>Analytic gradients against finite differences <span class="badge badge-test">Test</span></li>
+            <li>Triplet energies against ORCA 6.1.1: within 1.1e-8 Eh <span class="badge badge-test">Test</span></li>
+            <li>Spin-orbit couplings against ORCA 6.1.1 (formaldehyde and thioformaldehyde, SA-CASSCF and CIS, both operators): every pair within max(0.05 cm<sup>&minus;1</sup>, 0.2 %), largest ratio 0.055 <span class="badge badge-test">Test</span></li>
           </ul>
           <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#86-electronic-structure-pyscf">Manual</a></p>
         </article>
@@ -337,6 +342,7 @@ dt_fs = 0.5
           <ul class="result-list">
             <li>Restart and extension bit-identical with an analytic backend, and to round-off with PySCF <span class="badge badge-test">Test</span></li>
             <li>SHARC's driver on our electronic structure: positions within 2.1e-7 bohr over 41 steps <span class="badge badge-test">Test</span></li>
+            <li>The same with triplets and spin-orbit coupling (thioformaldehyde): SA-CASSCF and CIS without hops and CIS with a singlet-triplet hop, within bounds fixed before the runs; the SA-CASSCF case with hops was not compared <span class="badge badge-test">Test</span></li>
           </ul>
           <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#816-the-dynamics-stage-with-pyscf-p7b">Manual</a></p>
         </article>
@@ -362,7 +368,7 @@ dt_fs = 0.5
       <aside id="limits" class="limits" aria-labelledby="limits-title">
         <h3 id="limits-title">Known limitations</h3>
         <ul>
-          <li>Closed-shell singlets only: no triplets or spin-orbit coupling from PySCF (they exist only for the analytic and LVC models of <code>model-dynamics</code>). Linux only, on one workstation, without a batch scheduler.</li>
+          <li>Closed-shell singlet references only. Triplets and spin-orbit coupling come without couplings between two triplets (PySCF 2.14), so the dynamics with triplets use overlap couplings only; the SA-CASSCF dynamics with hops and spin-orbit coupling is not compared with SHARC. Linux only, on one workstation, without a batch scheduler.</li>
           <li>33 of the 100 ethylene trajectories end early after a hop, when the CASSCF calculation switches to another solution.</li>
           <li>The lifetime is uncertain: the censored estimate is 62 fs and the complete-trajectory estimate 80 fs. The measured back-hop rates on these data argue against the censored estimator's assumption, so its shorter lifetime is not shown to be unbiased, and which value is closer to the truth is not known.</li>
           <li>The comparison with SHARC's own electronic-structure interface is inconclusive; a replayed trajectory disagrees with SHARC after its hop under the default hop energy rule (with <code>hop_energy = "previous"</code> it agrees over the 20 steps after the hop); the lifetime fit has not been compared with SHARC's <code>make_fit.py</code>.</li>
@@ -380,15 +386,15 @@ dt_fs = 0.5
         <ol class="steps">
           <li>
             <h3>Download the release</h3>
-            <p>From the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/latest">latest release</a>, download <code>environment.lock.txt</code> and the wheel, <code>gqteashmd-0.1.0-py3-none-any.whl</code>.</p>
+            <p>From the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/latest">latest release</a>, download <code>environment.lock.txt</code> and the wheel, <code>gqteashmd-0.2.0-py3-none-any.whl</code>.</p>
           </li>
           <li>
             <h3>Create the environment</h3>
-            <p>In a Linux shell: <code>conda create -n gqteashmd-0.1.0 --file environment.lock.txt</code>, then <code>conda activate gqteashmd-0.1.0</code>. The lock file gives the exact packages the release was tested with.</p>
+            <p>In a Linux shell: <code>conda create -n gqteashmd-0.2.0 --file environment.lock.txt</code>, then <code>conda activate gqteashmd-0.2.0</code>. The lock file gives the exact packages the release was tested with.</p>
           </li>
           <li>
             <h3>Install the program</h3>
-            <p><code>pip install --no-deps gqteashmd-0.1.0-py3-none-any.whl</code>. Check it with <code>gqteashmd --version</code>, which names the version and the commit it was built from.</p>
+            <p><code>pip install --no-deps gqteashmd-0.2.0-py3-none-any.whl</code>. Check it with <code>gqteashmd --version</code>, which names the version and the commit it was built from.</p>
           </li>
           <li>
             <h3>Run a project</h3>

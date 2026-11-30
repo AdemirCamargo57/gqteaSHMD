@@ -6,18 +6,18 @@ populations and lifetimes. Electronic structure: PySCF. Linux only (Oracle Linux
 
 **Website:** https://ademircamargo57.github.io/gqteaSHMD/
 
-**Status:** latest release 0.1.0, the first release ([CHANGELOG.md](CHANGELOG.md)); `main` is the development snapshot after it. Singlet dynamics
-with PySCF; triplets and spin-orbit coupling only on analytic and LVC models.
+**Status:** latest release 0.2.0 ([CHANGELOG.md](CHANGELOG.md)). Dynamics with PySCF for singlets and, since
+0.2.0, for triplets with spin-orbit coupling (overlap couplings only).
 
 ## Install a release
-Download `environment.lock.txt` and the wheel `gqteashmd-0.1.0-py3-none-any.whl` from the
+Download `environment.lock.txt` and the wheel `gqteashmd-0.2.0-py3-none-any.whl` from the
 GitHub Release, then:
 
 ```bash
-conda create -n gqteashmd-0.1.0 --file environment.lock.txt
-conda activate gqteashmd-0.1.0
-pip install --no-deps gqteashmd-0.1.0-py3-none-any.whl
-gqteashmd --version     # gqteashmd 0.1.0 (commit ...)
+conda create -n gqteashmd-0.2.0 --file environment.lock.txt
+conda activate gqteashmd-0.2.0
+pip install --no-deps gqteashmd-0.2.0-py3-none-any.whl
+gqteashmd --version     # gqteashmd 0.2.0 (commit ...)
 ```
 
 For development (an editable install from a clone), see [docs/development.md](docs/development.md).
