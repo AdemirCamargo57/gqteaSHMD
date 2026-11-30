@@ -135,10 +135,27 @@ def test_every_font_the_katex_stylesheet_names_is_present():
 
 
 def test_check_mode(tmp_path, monkeypatch, capsys):
-    target = tmp_path / "manual.html"
+    target, copy = tmp_path / "manual.html", tmp_path / "USER_MANUAL.md"
     monkeypatch.setattr(mm, "TARGET", target)
+    monkeypatch.setattr(mm, "MARKDOWN_COPY", copy)
     assert mm.main(["--check"]) == 1
     assert mm.main([]) == 0
+    assert copy.read_bytes() == (ROOT / "USER_MANUAL.md").read_bytes()
     assert mm.main(["--check"]) == 0
     target.write_text("stale", encoding="utf-8")
     assert mm.main(["--check"]) == 1
+    assert mm.main([]) == 0
+    copy.write_text("stale", encoding="utf-8")
+    assert mm.main(["--check"]) == 1
+
+
+def test_the_markdown_copy_is_the_manual():
+    """docs/USER_MANUAL.md, the website's download, is the manual byte for byte."""
+    copy = ROOT / "docs" / "USER_MANUAL.md"
+    assert copy.read_bytes() == (ROOT / "USER_MANUAL.md").read_bytes()
+
+
+def test_the_pages_offer_the_markdown_download():
+    for name in ("index.html", "manual.html"):
+        text = (ROOT / "docs" / name).read_text(encoding="utf-8")
+        assert 'href="USER_MANUAL.md" download' in text, name

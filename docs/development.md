@@ -33,8 +33,8 @@ ruff check . && ruff format .
 git push -u origin feat/<topic>   # from Windows Git Bash; the gh CLI is not installed
 ```
 After editing `USER_MANUAL.md`, regenerate the website's HTML manual with
-`python tools/site/make_manual.py` and commit `docs/manual.html` too; the site test fails while
-it is stale (`python tools/site/make_manual.py --check` tells without writing).
+`python tools/site/make_manual.py` and commit `docs/manual.html` and `docs/USER_MANUAL.md` (the
+website's download copy) too; the site test fails while either is stale (`python tools/site/make_manual.py --check` tells without writing).
 
 Commit messages: conventional commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 The owner decides every merge; merges are made locally (`git merge --no-ff`) and `main` is pushed from Windows.

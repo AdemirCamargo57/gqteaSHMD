@@ -16,6 +16,8 @@ Linux only.
   `docs/vendor/katex/`, MIT licence), GitHub's section anchors, and section references (§4.2)
   linked. The website links to it instead of the Markdown on GitHub. A site test fails when the
   page is out of date with `USER_MANUAL.md`.
+- The manual can also be downloaded as Markdown from the website (`docs/USER_MANUAL.md`, a
+  copy the same script writes), from the home page and the manual page.
 
 ### Development environment
 - `environment.yml` and `environment.lock.txt` add `markdown-it-py` and `mdit-py-plugins`
