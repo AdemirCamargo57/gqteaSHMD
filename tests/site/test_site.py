@@ -1,5 +1,5 @@
 """The project website in docs/: links, manual anchors, the sample input, the figure data,
-and the student guide page."""
+the student guide page and the links of the HTML manual (its content: tests/site/test_manual.py)."""
 
 import html
 import json
@@ -16,16 +16,26 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 INDEX = DOCS / "index.html"
 GUIDE = DOCS / "student-guide.html"
-PAGES = ("index.html", "student-guide.html")
+MANUAL = DOCS / "manual.html"
+PAGES = ("index.html", "student-guide.html", "manual.html")
 SAMPLE_INPUT = ROOT / "tools" / "sharc_compare" / "p9b" / "ethylene_seed2028.toml"
-SITE_FILES = (
+# Written by hand: no local path may appear in them (the generated manual quotes example paths).
+HAND_WRITTEN = (
     "index.html",
     "student-guide.html",
     "style.css",
     "app.js",
+    "manual.js",
     "icon.svg",
     "trajectory.json",
     ".nojekyll",
+)
+SITE_FILES = (
+    *HAND_WRITTEN,
+    "manual.html",
+    "vendor/katex/katex.min.js",
+    "vendor/katex/katex.min.css",
+    "vendor/katex/LICENSE",
 )
 BEGIN = "<!-- populations-svg:begin -->"
 END = "<!-- populations-svg:end -->"
@@ -64,6 +74,11 @@ def page() -> _Page:
 @pytest.fixture(scope="module", params=PAGES)
 def any_page(request) -> _Page:
     return _parse(DOCS / request.param)
+
+
+@pytest.fixture(scope="module")
+def manual_ids() -> set[str]:
+    return _parse(MANUAL).ids
 
 
 def github_slugs(markdown: str) -> set[str]:
@@ -108,14 +123,28 @@ def test_fragment_links_have_targets(any_page):
             assert value[1:] in any_page.ids, value
 
 
+def test_links_to_manual_sections_have_targets(any_page, manual_ids):
+    """A link to manual.html#x needs the section x on the page; manual.html#top is its main."""
+    anchors = [v.split("#", 1)[1] for _t, _a, v in any_page.links if v.startswith("manual.html#")]
+    missing = [a for a in anchors if a not in manual_ids]
+    assert not missing, missing
+
+
 def test_manual_anchors_exist(any_page):
+    """Links to USER_MANUAL.md#x on GitHub, where a page still has any, name a real heading."""
     slugs = github_slugs((ROOT / "USER_MANUAL.md").read_text(encoding="utf-8"))
     anchors = [
         v.split("#", 1)[1] for _t, _a, v in any_page.links if re.search(r"USER_MANUAL\.md#", v)
     ]
-    assert anchors, "the page links to no manual section"
     missing = [a for a in anchors if a not in slugs]
     assert not missing, missing
+
+
+@pytest.mark.parametrize("name", ["index.html", "student-guide.html"])
+def test_the_pages_link_to_the_html_manual(name):
+    links = [v for _t, _a, v in _parse(DOCS / name).links]
+    assert any(v.split("#")[0] == "manual.html" for v in links)
+    assert not any("blob/main/USER_MANUAL.md" in v for v in links)
 
 
 def test_only_app_js_and_the_fonts_are_loaded(page):
@@ -219,7 +248,7 @@ def test_the_population_figure_and_its_caption():
 
 
 def test_no_local_path_in_the_site_files():
-    for name in SITE_FILES:
+    for name in HAND_WRITTEN:
         text = (DOCS / name).read_text(encoding="utf-8")
         # The page names "/mnt/c" and "a OneDrive folder" as places to avoid; a real path has a
         # separator after them.

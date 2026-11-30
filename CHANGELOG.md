@@ -11,6 +11,15 @@ Linux only.
   the dynamics settings, the result files to read, the checklist before a lifetime is reported,
   and the exit codes. The site tests check its links and manual anchors and that it names the
   current release.
+- The user manual as a web page, `docs/manual.html`, in the guide's style, generated from
+  `USER_MANUAL.md` by `tools/site/make_manual.py`: formulas drawn by KaTeX (a copy in
+  `docs/vendor/katex/`, MIT licence), GitHub's section anchors, and section references (§4.2)
+  linked. The website links to it instead of the Markdown on GitHub. A site test fails when the
+  page is out of date with `USER_MANUAL.md`.
+
+### Development environment
+- `environment.yml` and `environment.lock.txt` add `markdown-it-py` and `mdit-py-plugins`
+  (with `mdurl`), used only to build and test the HTML manual.
 
 ## 0.2.0 - 2026-11-29
 

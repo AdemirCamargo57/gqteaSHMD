@@ -25,7 +25,7 @@
       <a href="#checked">Validation</a>
       <a href="#install">Install</a>
       <a href="student-guide.html">Student guide</a>
-      <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md">Manual</a>
+      <a href="manual.html">Manual</a>
       <a href="https://github.com/AdemirCamargo57/gqteaSHMD">Source code</a>
     </nav>
   </div>
@@ -156,7 +156,7 @@
           <li><b>Never mixes old and new.</b> Each stage records a fingerprint of its inputs. A changed input stops the run and names the <code>--rerun-from</code> stage that recomputes what it affects.</li>
           <li><b>Records what ran.</b> Every run appends the program version, the commit of the installed build, the Python packages and the machine to <code>provenance.json</code>.</li>
         </ul>
-        <p><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#4-the-input-file">The input file</a> &middot; <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#5-commands">The commands</a> &middot; <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#73-resuming-after-a-crash-reboot-or-kill">Resuming</a></p>
+        <p><a href="manual.html#4-the-input-file">The input file</a> &middot; <a href="manual.html#5-commands">The commands</a> &middot; <a href="manual.html#73-resuming-after-a-crash-reboot-or-kill">Resuming</a></p>
       </div>
 
       <figure class="feature-figure input-sample">
@@ -214,7 +214,7 @@ dt_fs = 0.5
           <li><b>Honest outcomes.</b> Finished, energy drift, overlap failure, electronic failure or electronic discontinuity, each with its time and its message.</li>
           <li><b>Lost trajectories still count.</b> The default censored estimator uses an early-ended trajectory up to its end; the complete-trajectory rule is reported beside it.</li>
         </ul>
-        <p><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#816-the-dynamics-stage-with-pyscf-p7b">The dynamics stage</a> &middot; <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#813-analysis-populations-and-lifetimes">The analysis</a> &middot; <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#510-ethylene-sa-casscf-findings-and-guidance-p9a">Ethylene: findings and guidance</a></p>
+        <p><a href="manual.html#816-the-dynamics-stage-with-pyscf-p7b">The dynamics stage</a> &middot; <a href="manual.html#813-analysis-populations-and-lifetimes">The analysis</a> &middot; <a href="manual.html#510-ethylene-sa-casscf-findings-and-guidance-p9a">Ethylene: findings and guidance</a></p>
       </div>
 
       <figure class="feature-figure pop-figure">
@@ -271,22 +271,22 @@ dt_fs = 0.5
         <article class="card">
           <h3><code>init</code> and <code>validate</code></h3>
           <p>Write a commented template input, then check an input file and its geometry before anything runs, with every problem listed at once.</p>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#3-quick-start">Manual</a></p>
+          <p class="card-link"><a href="manual.html#3-quick-start">Manual</a></p>
         </article>
         <article class="card">
           <h3><code>status</code> and <code>stop</code></h3>
           <p>See which stages are done and how many tasks run, and stop a running project gracefully from another terminal.</p>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#5-commands">Manual</a></p>
+          <p class="card-link"><a href="manual.html#5-commands">Manual</a></p>
         </article>
         <article class="card">
           <h3><code>single-point</code></h3>
           <p>One PySCF calculation at the input geometry, outside any project: energies, gradients, transition dipoles and oscillator strengths, as a table or JSON.</p>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#53-gqteashmd-single-point">Manual</a></p>
+          <p class="card-link"><a href="manual.html#53-gqteashmd-single-point">Manual</a></p>
         </article>
         <article class="card">
           <h3><code>model-dynamics</code></h3>
           <p>Surface-hopping ensembles on Tully's one-dimensional models, and on linear vibronic coupling models with singlets, triplets and spin-orbit coupling, without PySCF.</p>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#57-gqteashmd-model-dynamics">Manual</a></p>
+          <p class="card-link"><a href="manual.html#57-gqteashmd-model-dynamics">Manual</a></p>
         </article>
       </div>
     </div>
@@ -312,7 +312,7 @@ dt_fs = 0.5
             <li>Triplet energies against ORCA 6.1.1: within 1.1e-8 Eh <span class="badge badge-test">Test</span></li>
             <li>Spin-orbit couplings against ORCA 6.1.1 (formaldehyde and thioformaldehyde, SA-CASSCF and CIS, both operators): every pair within max(0.05 cm<sup>&minus;1</sup>, 0.2 %), largest ratio 0.055 <span class="badge badge-test">Test</span></li>
           </ul>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#86-electronic-structure-pyscf">Manual</a></p>
+          <p class="card-link"><a href="manual.html#86-electronic-structure-pyscf">Manual</a></p>
         </article>
         <article class="card">
           <h3>Frequencies and sampling</h3>
@@ -320,14 +320,14 @@ dt_fs = 0.5
             <li>Harmonic frequencies against ORCA 6.1.1 (water RHF/6-31G*): within 0.052 cm<sup>&minus;1</sup> <span class="badge badge-test">Test</span></li>
             <li>Wigner sampling against SHARC's <code>wigner.py</code> at 0 and 1000 K: means within 1.6 and standard deviations within 1.4 standard errors <span class="badge badge-test">Test</span></li>
           </ul>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#87-harmonic-analysis-frequencies">Manual</a> &middot; <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#88-wigner-sampling-of-initial-conditions">Sampling</a></p>
+          <p class="card-link"><a href="manual.html#87-harmonic-analysis-frequencies">Manual</a> &middot; <a href="manual.html#88-wigner-sampling-of-initial-conditions">Sampling</a></p>
         </article>
         <article class="card">
           <h3>Excitations and selection</h3>
           <ul class="result-list">
             <li>Excitation energies against SHARC's <code>SHARC_PYSCF.py</code>, and the selection against <code>excite.py</code>: dE &le; 8.7e-8 Eh <span class="badge badge-test">Test</span></li>
           </ul>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#89-initial-excitation">Manual</a></p>
+          <p class="card-link"><a href="manual.html#89-initial-excitation">Manual</a></p>
         </article>
         <article class="card">
           <h3>Dynamics core</h3>
@@ -336,7 +336,7 @@ dt_fs = 0.5
             <li>FSSH against an exact 2D LVC solver: largest differences 0.049 (quantum) and 0.072 (classical populations) <span class="badge badge-report">Report</span></li>
             <li>Single trajectories on Tully's models against SHARC 4.1: nuclear motion within 7.5e-11 bohr <span class="badge badge-test">Test</span></li>
           </ul>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#814-dynamics-core-models-determinism-restart-performance-and-validation">Manual</a> &middot; <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#815-lvc-models-spinorbit-coupling-and-the-diagonal-representation">LVC</a></p>
+          <p class="card-link"><a href="manual.html#814-dynamics-core-models-determinism-restart-performance-and-validation">Manual</a> &middot; <a href="manual.html#815-lvc-models-spinorbit-coupling-and-the-diagonal-representation">LVC</a></p>
         </article>
         <article class="card">
           <h3>The dynamics stage</h3>
@@ -345,7 +345,7 @@ dt_fs = 0.5
             <li>SHARC's driver on our electronic structure: positions within 2.1e-7 bohr over 41 steps <span class="badge badge-test">Test</span></li>
             <li>The same with triplets and spin-orbit coupling (thioformaldehyde): SA-CASSCF and CIS without hops and CIS with a singlet-triplet hop, within bounds fixed before the runs; the SA-CASSCF case with hops was not compared <span class="badge badge-test">Test</span></li>
           </ul>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#816-the-dynamics-stage-with-pyscf-p7b">Manual</a></p>
+          <p class="card-link"><a href="manual.html#816-the-dynamics-stage-with-pyscf-p7b">Manual</a></p>
         </article>
         <article class="card">
           <h3>Ensembles against SHARC</h3>
@@ -354,7 +354,7 @@ dt_fs = 0.5
             <li>Our population functions against SHARC's <code>populations.py</code> on 100 SHARC trajectories <span class="badge badge-pre">Pre-registered</span></li>
             <li>Against SHARC with its own electronic-structure interface: inconclusive, 13 paired <span class="badge badge-report">Report</span></li>
           </ul>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#817-sharc-ensemble-comparison-p9b">Manual</a></p>
+          <p class="card-link"><a href="manual.html#817-sharc-ensemble-comparison-p9b">Manual</a></p>
         </article>
         <article class="card">
           <h3>The analysis</h3>
@@ -362,7 +362,7 @@ dt_fs = 0.5
             <li>The censored estimator is unbiased and its intervals cover on a synthetic Markov model <span class="badge badge-test">Test</span></li>
             <li>The least biased of three estimators under artificial random losses, which satisfy its assumption by construction <span class="badge badge-pre">Pre-registered</span></li>
           </ul>
-          <p class="card-link"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#819-the-censored-analysis-and-the-hop-step-energy-check-measurements">Manual</a></p>
+          <p class="card-link"><a href="manual.html#819-the-censored-analysis-and-the-hop-step-energy-check-measurements">Manual</a></p>
         </article>
       </div>
 
@@ -375,7 +375,7 @@ dt_fs = 0.5
           <li>The comparison with SHARC's own electronic-structure interface is inconclusive; a replayed trajectory disagrees with SHARC after its hop under the default hop energy rule (with <code>hop_energy = "previous"</code> it agrees over the 20 steps after the hop); the lifetime fit has not been compared with SHARC's <code>make_fit.py</code>.</li>
           <li>No plots: the results come as CSV, HDF5, JSON and Markdown files.</li>
         </ul>
-        <p>The full list is in the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/CHANGELOG.md">release notes</a> and the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#10-known-limitations">manual</a>.</p>
+        <p>The full list is in the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/CHANGELOG.md">release notes</a> and the <a href="manual.html#10-known-limitations">manual</a>.</p>
       </aside>
     </div>
   </section>
@@ -421,7 +421,7 @@ cd gqteaSHMD
 conda env create -f environment.yml
 conda activate gqteashmd-dev
 pip install -e . --no-deps</code></pre>
-          <p>Details are in the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#221-install-for-development">user manual</a>.</p>
+          <p>Details are in the <a href="manual.html#221-install-for-development">user manual</a>.</p>
         </details>
       </aside>
     </div>
@@ -431,7 +431,7 @@ pip install -e . --no-deps</code></pre>
     <div class="wrap docs-grid">
       <div>
         <h2>Learn to use it</h2>
-        <p>The <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md">user manual</a> describes every input key, command, stage and output file, with worked examples on water (optimization, frequencies, sampling, excitations, dynamics) and the ethylene studies of the program's validation. Each method has a section on its formulas and on how it was checked.</p>
+        <p>The <a href="manual.html">user manual</a> describes every input key, command, stage and output file, with worked examples on water (optimization, frequencies, sampling, excitations, dynamics) and the ethylene studies of the program's validation. Each method has a section on its formulas and on how it was checked.</p>
         <p>New to the program? The <a href="student-guide.html">usage guide for students</a> says which results can be trusted today, walks through a first run, and ends with the checklist to complete before a lifetime goes into a thesis or paper.</p>
         <p>Found a bug or have a request? <a href="https://github.com/AdemirCamargo57/gqteaSHMD/issues">Open an issue on GitHub</a>.</p>
       </div>

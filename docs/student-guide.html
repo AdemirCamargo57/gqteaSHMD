@@ -25,7 +25,7 @@
       <a href="#first-run">First run</a>
       <a href="#dynamics">Dynamics</a>
       <a href="#checklist">Checklist</a>
-      <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md">Manual</a>
+      <a href="manual.html">Manual</a>
     </nav>
   </div>
 </header>
@@ -71,12 +71,12 @@
 conda activate gqteashmd-0.2.0
 pip install --no-deps gqteashmd-0.2.0-py3-none-any.whl
 gqteashmd --version     # gqteashmd 0.2.0 (commit 320bda1)</code></pre>
-      <p>Keep every project on a local Linux disk, for example <code>~/gqteashmd-runs/</code>. Never use a OneDrive folder or a Windows drive (<code>/mnt/c</code>): <code>gqteashmd run</code> refuses them, because file locks and many small files fail there. Details are in the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#22-install-a-release">user manual, §2.2</a>.</p>
+      <p>Keep every project on a local Linux disk, for example <code>~/gqteashmd-runs/</code>. Never use a OneDrive folder or a Windows drive (<code>/mnt/c</code>): <code>gqteashmd run</code> refuses them, because file locks and many small files fail there. Details are in the <a href="manual.html#22-install-a-release">user manual, §2.2</a>.</p>
     </section>
 
     <section id="first-run">
       <h2>Your first run</h2>
-      <p>One input file drives the whole workflow, and <code>gqteashmd run</code> takes it from the XYZ file to the analysis. Start with the one-minute water example of the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#3-quick-start">manual's quick start</a> before your own molecule.</p>
+      <p>One input file drives the whole workflow, and <code>gqteashmd run</code> takes it from the XYZ file to the analysis. Start with the one-minute water example of the <a href="manual.html#3-quick-start">manual's quick start</a> before your own molecule.</p>
       <ol>
         <li>Make a directory and write a commented template:<br><code>mkdir -p ~/gqteashmd-runs/mymol &amp;&amp; cd ~/gqteashmd-runs/mymol &amp;&amp; gqteashmd init input.toml</code></li>
         <li>Put the geometry in <code>molecule.xyz</code> (ångström). Set <code>charge</code> and <code>multiplicity</code> (only 1 is supported).</li>
@@ -187,20 +187,20 @@ gqteashmd --version     # gqteashmd 0.2.0 (commit 320bda1)</code></pre>
 
     <section id="more">
       <h2>Where to read more</h2>
-      <p>The <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md">user manual</a> has every key, file and number; these sections are the ones you will need first.</p>
+      <p>The <a href="manual.html">user manual</a> has every key, file and number; these sections are the ones you will need first.</p>
       <div class="table-scroll">
         <table>
           <thead>
             <tr><th scope="col">Section</th><th scope="col">Topic</th></tr>
           </thead>
           <tbody>
-            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#3-quick-start">§3</a></td><td>Quick start: the one-minute water run</td></tr>
-            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#42-sections-and-keys">§4.2</a></td><td>Every input key and its default</td></tr>
-            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#58-example-dynamics-on-water">§5.8</a></td><td>A complete <code>dynamics</code> example</td></tr>
-            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#510-ethylene-sa-casscf-findings-and-guidance-p9a">§5.10</a></td><td>Ethylene SA-CASSCF: why trajectories are lost, and the recommended setup</td></tr>
-            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#6-project-directory-and-output-files">§6</a></td><td>Every output file and its fields</td></tr>
-            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#75-changing-the-input-after-results-exist">§7.5</a></td><td>Changing the input after results exist</td></tr>
-            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#813-analysis-populations-and-lifetimes">§8.13</a>, <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#819-the-censored-analysis-and-the-hop-step-energy-check-measurements">§8.19</a></td><td>How the analysis treats lost trajectories, and what is known about its bias</td></tr>
+            <tr><td><a href="manual.html#3-quick-start">§3</a></td><td>Quick start: the one-minute water run</td></tr>
+            <tr><td><a href="manual.html#42-sections-and-keys">§4.2</a></td><td>Every input key and its default</td></tr>
+            <tr><td><a href="manual.html#58-example-dynamics-on-water">§5.8</a></td><td>A complete <code>dynamics</code> example</td></tr>
+            <tr><td><a href="manual.html#510-ethylene-sa-casscf-findings-and-guidance-p9a">§5.10</a></td><td>Ethylene SA-CASSCF: why trajectories are lost, and the recommended setup</td></tr>
+            <tr><td><a href="manual.html#6-project-directory-and-output-files">§6</a></td><td>Every output file and its fields</td></tr>
+            <tr><td><a href="manual.html#75-changing-the-input-after-results-exist">§7.5</a></td><td>Changing the input after results exist</td></tr>
+            <tr><td><a href="manual.html#813-analysis-populations-and-lifetimes">§8.13</a>, <a href="manual.html#819-the-censored-analysis-and-the-hop-step-energy-check-measurements">§8.19</a></td><td>How the analysis treats lost trajectories, and what is known about its bias</td></tr>
           </tbody>
         </table>
       </div>
