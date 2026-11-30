@@ -2,8 +2,12 @@
 
 Usage, in WSL from the repository root (after every change of USER_MANUAL.md):
 
-    python tools/site/make_manual.py            # writes docs/manual.html
-    python tools/site/make_manual.py --check    # exit 1 if docs/manual.html is out of date
+    python tools/site/make_manual.py            # writes docs/manual.html and docs/USER_MANUAL.md
+    python tools/site/make_manual.py --check    # exit 1 if either is out of date
+
+docs/USER_MANUAL.md is a byte-for-byte copy of the Markdown, for the website's download link (a
+file on the site's own address can be saved with the ``download`` attribute; one on GitHub
+cannot).
 
 The page uses the look of docs/student-guide.html (style.css). The Markdown is converted with
 markdown-it-py (CommonMark, tables, strikethrough) and mdit-py-plugins (dollar maths); the
@@ -32,6 +36,7 @@ from mdit_py_plugins.dollarmath import dollarmath_plugin
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "USER_MANUAL.md"
 TARGET = ROOT / "docs" / "manual.html"
+MARKDOWN_COPY = ROOT / "docs" / "USER_MANUAL.md"
 REPO_BLOB = "https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/"
 MANUAL_ON_GITHUB = REPO_BLOB + "USER_MANUAL.md"
 SECTION_REF = re.compile(r"§(\d+(?:\.\d+)*)")
@@ -244,7 +249,7 @@ PAGE = """<!doctype html>
       <a href="index.html">Home</a>
       <a href="student-guide.html">Student guide</a>
       <a href="#contents">Contents</a>
-      <a href="{source}">Markdown source</a>
+      <a href="USER_MANUAL.md" download>Download as Markdown</a>
     </nav>
   </div>
 </header>
@@ -257,7 +262,7 @@ PAGE = """<!doctype html>
 
 <footer class="site-footer">
   <div class="wrap">
-    <p>This page is generated from <a href="{source}">USER_MANUAL.md</a>, with the same text. gqteashmd is free software released under the <a href="{blob}LICENSE">MIT License</a>. © 2026 the gqteashmd developers, State University of Goiás. Formulas are drawn by <a href="https://katex.org/">KaTeX</a> (MIT License). <a href="#top">Back to the top</a>.</p>
+    <p>This page is generated from <a href="{source}">USER_MANUAL.md</a>, with the same text; <a href="USER_MANUAL.md" download>download the Markdown</a>. gqteashmd is free software released under the <a href="{blob}LICENSE">MIT License</a>. © 2026 the gqteashmd developers, State University of Goiás. Formulas are drawn by <a href="https://katex.org/">KaTeX</a> (MIT License). <a href="#top">Back to the top</a>.</p>
   </div>
 </footer>
 
@@ -278,18 +283,22 @@ def build_html(markdown: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="exit 1 if docs/manual.html is stale")
+    parser.add_argument(
+        "--check", action="store_true", help="exit 1 if docs/manual.html or its copy is stale"
+    )
     args = parser.parse_args(argv)
-    page = build_html(SOURCE.read_text(encoding="utf-8"))
+    source = SOURCE.read_bytes()
+    outputs = {TARGET: build_html(source.decode("utf-8")).encode("utf-8"), MARKDOWN_COPY: source}
     if args.check:
-        current = TARGET.read_text(encoding="utf-8") if TARGET.is_file() else None
-        if current != page:
-            print(f"{TARGET} is out of date: run python tools/site/make_manual.py", file=sys.stderr)
-            return 1
-        print(f"{TARGET} is up to date")
-        return 0
-    TARGET.write_bytes(page.encode("utf-8"))
-    print(f"wrote {TARGET} ({len(page.encode('utf-8'))} bytes)")
+        stale = [p for p, data in outputs.items() if not p.is_file() or p.read_bytes() != data]
+        for path in stale:
+            print(f"{path} is out of date: run python tools/site/make_manual.py", file=sys.stderr)
+        if not stale:
+            print(f"{TARGET} and {MARKDOWN_COPY} are up to date")
+        return 1 if stale else 0
+    for path, data in outputs.items():
+        path.write_bytes(data)
+        print(f"wrote {path} ({len(data)} bytes)")
     return 0
 
 
