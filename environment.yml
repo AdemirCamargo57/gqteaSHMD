@@ -11,6 +11,9 @@ dependencies:
   - pre-commit>=3
   # build backend: the release wheel is built without build isolation (release spec 2.2)
   - hatchling>=1.24
+  # the HTML manual of the website (tools/site/make_manual.py and its test); not a runtime need
+  - markdown-it-py>=3
+  - mdit-py-plugins>=0.4
   # needed from P3 on; installed now so the environment does not change shape later
   - pyscf=2.14.*
   - numpy
