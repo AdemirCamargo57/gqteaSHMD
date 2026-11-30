@@ -1,4 +1,5 @@
-"""The project website in docs/: links, manual anchors, the sample input, the figure data."""
+"""The project website in docs/: links, manual anchors, the sample input, the figure data,
+and the student guide page."""
 
 import html
 import json
@@ -14,8 +15,18 @@ from gqteashmd.cli import main as cli_main
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 INDEX = DOCS / "index.html"
+GUIDE = DOCS / "student-guide.html"
+PAGES = ("index.html", "student-guide.html")
 SAMPLE_INPUT = ROOT / "tools" / "sharc_compare" / "p9b" / "ethylene_seed2028.toml"
-SITE_FILES = ("index.html", "style.css", "app.js", "icon.svg", "trajectory.json", ".nojekyll")
+SITE_FILES = (
+    "index.html",
+    "student-guide.html",
+    "style.css",
+    "app.js",
+    "icon.svg",
+    "trajectory.json",
+    ".nojekyll",
+)
 BEGIN = "<!-- populations-svg:begin -->"
 END = "<!-- populations-svg:end -->"
 FONT_HOSTS = ("https://fonts.googleapis.com", "https://fonts.gstatic.com")
@@ -39,11 +50,20 @@ class _Page(HTMLParser):
             self.scripts.append(a.get("src"))
 
 
+def _parse(path: Path) -> _Page:
+    p = _Page()
+    p.feed(path.read_text(encoding="utf-8"))
+    return p
+
+
 @pytest.fixture(scope="module")
 def page() -> _Page:
-    p = _Page()
-    p.feed(INDEX.read_text(encoding="utf-8"))
-    return p
+    return _parse(INDEX)
+
+
+@pytest.fixture(scope="module", params=PAGES)
+def any_page(request) -> _Page:
+    return _parse(DOCS / request.param)
 
 
 def github_slugs(markdown: str) -> set[str]:
@@ -75,22 +95,24 @@ def test_every_site_file_exists():
         assert (DOCS / name).is_file(), name
 
 
-def test_local_links_exist(page):
-    for _tag, _attr, value in page.links:
+def test_local_links_exist(any_page):
+    for _tag, _attr, value in any_page.links:
         if value.startswith(("http://", "https://", "mailto:", "#")):
             continue
         assert (DOCS / value.split("#")[0]).is_file(), value
 
 
-def test_fragment_links_have_targets(page):
-    for _tag, _attr, value in page.links:
+def test_fragment_links_have_targets(any_page):
+    for _tag, _attr, value in any_page.links:
         if value.startswith("#"):
-            assert value[1:] in page.ids, value
+            assert value[1:] in any_page.ids, value
 
 
-def test_manual_anchors_exist(page):
+def test_manual_anchors_exist(any_page):
     slugs = github_slugs((ROOT / "USER_MANUAL.md").read_text(encoding="utf-8"))
-    anchors = [v.split("#", 1)[1] for _t, _a, v in page.links if re.search(r"USER_MANUAL\.md#", v)]
+    anchors = [
+        v.split("#", 1)[1] for _t, _a, v in any_page.links if re.search(r"USER_MANUAL\.md#", v)
+    ]
     assert anchors, "the page links to no manual section"
     missing = [a for a in anchors if a not in slugs]
     assert not missing, missing
@@ -103,6 +125,30 @@ def test_only_app_js_and_the_fonts_are_loaded(page):
             assert value.startswith(FONT_HOSTS), value
         if tag in ("script", "img") and attr == "src":
             assert not value.startswith("http"), value
+
+
+def test_the_guide_loads_no_script_and_only_the_fonts():
+    guide = _parse(GUIDE)
+    assert guide.scripts == []
+    for tag, attr, value in guide.links:
+        if tag == "link" and value.startswith("http"):
+            assert value.startswith(FONT_HOSTS), value
+        if tag == "img" and attr == "src":
+            assert not value.startswith("http"), value
+
+
+def test_the_home_page_links_to_the_guide(page):
+    assert any(v == "student-guide.html" for _t, _a, v in page.links)
+
+
+def test_the_guide_names_the_release_on_the_home_page():
+    m = re.search(r"Get gqteashmd (\d+\.\d+\.\d+)", INDEX.read_text(encoding="utf-8"))
+    assert m, "no release on the home page"
+    version = m.group(1)
+    text = GUIDE.read_text(encoding="utf-8")
+    assert f"For release {version}" in text
+    assert f"releases/tag/v{version}" in text
+    assert f"gqteashmd-{version}-py3-none-any.whl" in text
 
 
 def _sample_input_text() -> str:

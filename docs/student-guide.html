@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gqteashmd: a usage guide for students</title>
+<meta name="description" content="How students use gqteashmd 0.2.0: what its results can be trusted for, how to install it, run a project, choose the method, run the dynamics, read the results and check a lifetime before reporting it.">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="index.html" aria-label="gqteashmd home">
+      <img src="icon.svg" alt="" width="36" height="36">
+      <span>gqteashmd</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="#use">What to use</a>
+      <a href="#first-run">First run</a>
+      <a href="#dynamics">Dynamics</a>
+      <a href="#checklist">Checklist</a>
+      <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md">Manual</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top" class="guide">
+  <div class="wrap">
+
+    <h1>gqteashmd: a usage guide for students</h1>
+    <p class="guide-byline">For release 0.2.0 · 29 November 2026 · gQTEA, State University of Goiás</p>
+    <p class="guide-lead">Use gqteashmd 0.2.0 freely for optimizations, frequencies, initial conditions and absorption spectra. Treat singlet dynamics as supervised exploratory work. Keep triplet and intersystem-crossing results out of theses and papers for now.</p>
+
+    <section id="use">
+      <h2>What you may use it for</h2>
+      <p>The workflow up to the initial conditions is validated against other programs; the dynamics is where judgment is still needed.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Part of the workflow</th><th scope="col">What you get</th><th scope="col">Use for results?</th><th scope="col">Why</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>prepare</code>, <code>optimize</code>, <code>frequencies</code></td><td>Geometry, Hessian, harmonic frequencies, Molden file</td><td>Yes</td><td>Frequencies agree with ORCA 6.1.1 to 0.052 cm⁻¹ (water)</td></tr>
+            <tr><td><code>sampling</code></td><td>Wigner initial geometries and velocities</td><td>Yes</td><td>Agrees with SHARC 4.1 <code>wigner.py</code> at 0 K and 1000 K</td></tr>
+            <tr><td><code>excitations</code>, <code>selection</code></td><td>Excitation energies, oscillator strengths, absorption spectrum, initial states</td><td>Yes</td><td>Energies within 1e-7 Eh of SHARC's PySCF interface</td></tr>
+            <tr><td><code>single-point</code></td><td>Energies, gradients, couplings, spin–orbit couplings at one geometry</td><td>Yes</td><td>Checked against SHARC, ORCA and finite differences</td></tr>
+            <tr><td><code>model-dynamics</code></td><td>Surface hopping on Tully and LVC models</td><td>Yes, for teaching</td><td>Agrees with exact quantum results</td></tr>
+            <tr><td><code>dynamics</code> + <code>analysis</code>, singlets</td><td>Populations, hop statistics, a lifetime</td><td>Only with your supervisor's check</td><td>About one third of trajectories can be lost after a hop; the lifetime depends on how they are treated (80 or 62 fs on the same ethylene ensemble)</td></tr>
+            <tr><td><code>dynamics</code> with triplets and spin–orbit coupling</td><td>Intersystem crossing</td><td>No, not yet</td><td>New in 0.2.0; the SA-CASSCF hopping path is not compared with SHARC; no ensemble has been run</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>Install</h2>
+      <p>Install the release 0.2.0 wheel into a fresh conda environment built from its lock file; it runs on Linux only.</p>
+      <ol>
+        <li>On Windows, install WSL2 with Oracle Linux 9 and work inside it. Native Windows is not supported.</li>
+        <li>Install Miniforge (conda-forge) in Linux.</li>
+        <li>Download <code>environment.lock.txt</code> and <code>gqteashmd-0.2.0-py3-none-any.whl</code> from the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/tag/v0.2.0">v0.2.0 release</a>.</li>
+        <li>Create the environment and install the wheel:</li>
+      </ol>
+<pre><code>conda create -n gqteashmd-0.2.0 --file environment.lock.txt
+conda activate gqteashmd-0.2.0
+pip install --no-deps gqteashmd-0.2.0-py3-none-any.whl
+gqteashmd --version     # gqteashmd 0.2.0 (commit 320bda1)</code></pre>
+      <p>Keep every project on a local Linux disk, for example <code>~/gqteashmd-runs/</code>. Never use a OneDrive folder or a Windows drive (<code>/mnt/c</code>): <code>gqteashmd run</code> refuses them, because file locks and many small files fail there. Details are in the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#22-install-a-release">user manual, §2.2</a>.</p>
+    </section>
+
+    <section id="first-run">
+      <h2>Your first run</h2>
+      <p>One input file drives the whole workflow, and <code>gqteashmd run</code> takes it from the XYZ file to the analysis. Start with the one-minute water example of the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#3-quick-start">manual's quick start</a> before your own molecule.</p>
+      <ol>
+        <li>Make a directory and write a commented template:<br><code>mkdir -p ~/gqteashmd-runs/mymol &amp;&amp; cd ~/gqteashmd-runs/mymol &amp;&amp; gqteashmd init input.toml</code></li>
+        <li>Put the geometry in <code>molecule.xyz</code> (ångström). Set <code>charge</code> and <code>multiplicity</code> (only 1 is supported).</li>
+        <li>Edit <code>input.toml</code>:
+          <ul>
+            <li><code>[resources]</code>: <code>total_cores</code> and <code>total_memory_mb</code> are required and must fit your machine; <code>max_parallel_tasks</code> × <code>threads_per_task</code> may not exceed <code>total_cores</code>.</li>
+            <li><code>[electronic]</code>: method, basis, number of states (next section).</li>
+            <li><code>[project] seed</code>: keep the number in your notes; the same seed and input give the same samples.</li>
+          </ul>
+        </li>
+        <li>Check the input without running anything: <code>gqteashmd validate input.toml</code></li>
+        <li>Run it so that it survives closing the terminal:<br><code>nohup gqteashmd run input.toml &gt; gqteashmd.out 2&gt;&amp;1 &amp;</code> (or inside <code>tmux</code>)</li>
+        <li>Watch progress with <code>gqteashmd status input.toml</code>; stop cleanly with <code>gqteashmd stop input.toml</code>.</li>
+        <li>To continue after a stop, a crash or a reboot, run the same <code>gqteashmd run</code> command again. Finished work is never redone.</li>
+      </ol>
+      <p>The results go to <code>run/</code> under the input file: <code>01_optimize/</code> … <code>05_selection/</code>, then <code>06_dynamics/</code> and <code>07_analysis/</code> when the input has a <code>[dynamics]</code> table (the template has it commented out). To stop for a look before the expensive part, set <code>[workflow] pause_after = ["selection"]</code>; the run then exits with code 5, and the same command continues.</p>
+      <p>If you change a setting after results exist, the run stops with exit code 3 and names the stage to redo. Run <code>gqteashmd run input.toml --rerun-from STAGE</code>; old results are moved to <code>.gqteashmd/superseded/</code>, never deleted.</p>
+    </section>
+
+    <section id="method">
+      <h2>Choosing the method</h2>
+      <p>Use SA-CASSCF whenever the molecule may return to S0; agree on the active space with your supervisor before any dynamics.</p>
+      <ul>
+        <li><strong>Decay to S0 needs SA-CASSCF</strong> (<code>method = "casscf"</code>). TDA and TDDFT give the wrong shape of the S1/S0 crossing, so use them only for spectra or for dynamics among excited states.</li>
+        <li><strong><code>singlets</code> counts S0.</strong> <code>singlets = 3</code> means S0, S1 and S2.</li>
+        <li><strong>Compute one or two states above the highest initial state.</strong> A state outside the computed set that crosses a tracked one ends the trajectory with <code>overlap_failure</code>.</li>
+        <li><strong>Check the active space first</strong> with <code>gqteashmd single-point input.toml</code> at the equilibrium geometry: look at the state energies and that every root is a singlet.</li>
+        <li><strong>More states in the average can help.</strong> For ethylene, SA3-CASSCF(2,2)/6-31G* kept 12–13 of 20 trajectories where SA2 kept none.</li>
+        <li><strong>With a DFT functional, set <code>grid_level = 5</code> or higher.</strong> PySCF's DFT gradients leave out the grid response.</li>
+        <li><strong>Keep <code>coupling = "overlap"</code></strong>, the default. It works for every method; <code>"nacdr"</code> works for SA-CASSCF only.</li>
+        <li><strong>Leave triplets off</strong> (<code>triplets = 0</code>) for results you will report (see the first table).</li>
+      </ul>
+    </section>
+
+    <section id="dynamics">
+      <h2>Running the dynamics</h2>
+      <p>Run a small pilot first, then an ensemble of at least 50 trajectories, preferably 100, with the default dynamics settings.</p>
+      <ol>
+        <li><strong>Pilot.</strong> In its own project directory, run 5–10 trajectories of 20–50 fs. Read <code>06_dynamics/dynamics_summary.md</code>: if most trajectories end early, fix the method before spending days on the ensemble.</li>
+        <li><strong>Ensemble size.</strong> Set <code>[selection] n_trajectories = 100</code> (never below 50: below 50 the analysis warns that its intervals are unreliable). Set <code>[selection] states</code> to the state you excite, for example <code>["S1"]</code>.</li>
+        <li><strong>Enough samples.</strong> <code>n_samples</code> × number of candidate states × 0.1–0.3 (the acceptance) must reach <code>n_trajectories</code>, or the selection stops. For 100 trajectories from one state, start with about 500 samples.</li>
+        <li><strong>Uncomment <code>[dynamics]</code></strong> and set <code>tmax_fs</code> (a multiple of <code>dt_fs</code>). Keep <code>dt_fs = 0.5</code>, <code>energy_jump_limit_eV = 0.1</code>, <code>energy_drift_limit_eV = 0.5</code> and <code>hop_energy = "current"</code> unless your supervisor decides otherwise.</li>
+        <li><strong>Use the cores.</strong> Run trajectories in parallel: on 16 cores, for example, <code>max_parallel_tasks = 8</code> and <code>threads_per_task = 2</code>, with <code>memory_mb_per_task</code> × 8 within <code>total_memory_mb</code>.</li>
+      </ol>
+      <p><strong>Cost.</strong> Ethylene SA3-CASSCF(2,2)/6-31G* takes about 3 s per step; 100 trajectories of 100 fs took about 2 hours on a 16-core workstation. Larger active spaces and basis sets cost much more, so time one step with <code>single-point</code> first.</p>
+      <p><strong>Longer runs.</strong> To extend finished trajectories, raise <code>tmax_fs</code> and run the same command; only the extension is computed, and the analysis is redone.</p>
+    </section>
+
+    <section id="results">
+      <h2>Reading the results</h2>
+      <p>Read the outcomes of the trajectories before you look at any population or lifetime.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">File</th><th scope="col">What to check</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>02_frequencies/frequencies.json</code></td><td>No imaginary frequencies; any warnings</td></tr>
+            <tr><td><code>04_excitations/spectrum.csv</code>, <code>excitations.json</code></td><td>Band position and failed samples; compare the band with experiment</td></tr>
+            <tr><td><code>05_selection/selection_report.md</code></td><td>Trajectories per state; a weight-outlier warning means set <code>energy_window_eV</code></td></tr>
+            <tr><td><code>06_dynamics/dynamics_summary.md</code></td><td>Outcomes: how many <code>finished</code>, and how many ended early (<code>overlap_failure</code>, <code>electronic_discontinuity</code>, <code>energy_drift</code>, <code>electronic_failure</code>) and when; <code>max_drift_eV</code></td></tr>
+            <tr><td><code>07_analysis/report.md</code></td><td>The warnings at the top; <code>n_complete</code> and <code>n_censored</code>; the fitted lifetime <code>tau</code> and delay <code>t0</code> with their 95 % intervals</td></tr>
+            <tr><td><code>07_analysis/analysis.json</code></td><td><code>tau_range_fs</code> (the lifetime under the three ways of treating lost trajectories); <code>small_ensemble</code>; <code>energy.flagged</code></td></tr>
+            <tr><td><code>07_analysis/populations.csv</code></td><td>The population curves with intervals, for your plots</td></tr>
+            <tr><td><code>logs/gqteashmd.log</code>, <code>tasks/*/worker.log</code></td><td>The error message when something failed</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The analysis reports three lifetimes: complete trajectories only, the censored estimate (the default) and the lost trajectories held in S0. Which one is closest to the truth is not known, so report all three.</p>
+    </section>
+
+    <section id="checklist">
+      <h2>Before you report a number</h2>
+      <p>A lifetime or population goes into a thesis or paper only after every item below is ticked and your supervisor has seen the run.</p>
+      <ul class="checklist">
+        <li>The active space and number of states were agreed with the supervisor, and checked with <code>single-point</code>.</li>
+        <li>At least 50 trajectories were run, preferably 100; <code>small_ensemble</code> is <code>false</code>.</li>
+        <li>The pilot and the ensemble used the same method and settings.</li>
+        <li>The outcomes in <code>dynamics_summary.md</code> were read: the fraction that ended early is stated, with when and in which state.</li>
+        <li>All three lifetimes (<code>tau_range_fs</code>) are reported with their 95 % intervals, not only one.</li>
+        <li>Every warning in <code>07_analysis/report.md</code> was read and is explained.</li>
+        <li><code>energy.flagged</code> is empty, or each flagged trajectory was looked at.</li>
+        <li>The release (<code>gqteashmd --version</code>), the input file and the seed are kept with the results.</li>
+        <li>No result depends on triplets or spin–orbit coupling.</li>
+      </ul>
+    </section>
+
+    <section id="errors">
+      <h2>When something goes wrong</h2>
+      <p>Every error is printed once as <code>gqteashmd: error: ...</code>, saying what happened and what to do; read it before anything else.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Exit code</th><th scope="col">Meaning</th><th scope="col">What to do</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>0</td><td>Done</td><td>Read the results</td></tr>
+            <tr><td>1</td><td>Internal error (a bug)</td><td>Send the message and <code>logs/gqteashmd.log</code> to your supervisor</td></tr>
+            <tr><td>2</td><td>Input error; nothing was run</td><td>Fix the key the message names; check with <code>gqteashmd validate</code></td></tr>
+            <tr><td>3</td><td>Inputs changed after results exist, or another run holds the project</td><td>Run the <code>--rerun-from STAGE</code> the message names, or wait for the other run (<code>gqteashmd status</code>)</td></tr>
+            <tr><td>4</td><td>A stage or calculation failed</td><td>Read the stage's <code>tasks/*/worker.log</code>; for CASSCF, usually the active space or the states</td></tr>
+            <tr><td>5</td><td>Stopped by you, or paused for review</td><td>Run the same command again to continue</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Never delete files inside a project by hand, and never edit <code>.gqteashmd/</code>. To redo part of the work, use <code>--rerun-from</code>; to start over, use a new project directory.</p>
+    </section>
+
+    <section id="more">
+      <h2>Where to read more</h2>
+      <p>The <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md">user manual</a> has every key, file and number; these sections are the ones you will need first.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Section</th><th scope="col">Topic</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#3-quick-start">§3</a></td><td>Quick start: the one-minute water run</td></tr>
+            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#42-sections-and-keys">§4.2</a></td><td>Every input key and its default</td></tr>
+            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#58-example-dynamics-on-water">§5.8</a></td><td>A complete <code>dynamics</code> example</td></tr>
+            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#510-ethylene-sa-casscf-findings-and-guidance-p9a">§5.10</a></td><td>Ethylene SA-CASSCF: why trajectories are lost, and the recommended setup</td></tr>
+            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#6-project-directory-and-output-files">§6</a></td><td>Every output file and its fields</td></tr>
+            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#75-changing-the-input-after-results-exist">§7.5</a></td><td>Changing the input after results exist</td></tr>
+            <tr><td><a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#813-analysis-populations-and-lifetimes">§8.13</a>, <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/USER_MANUAL.md#819-the-censored-analysis-and-the-hop-step-energy-check-measurements">§8.19</a></td><td>How the analysis treats lost trajectories, and what is known about its bias</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Found a bug? <a href="https://github.com/AdemirCamargo57/gqteaSHMD/issues">Open an issue on GitHub</a>, or ask your supervisor.</p>
+    </section>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>gqteashmd is free software released under the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/blob/main/LICENSE">MIT License</a>. © 2026 the gqteashmd developers, State University of Goiás. <a href="index.html">Back to the home page</a>.</p>
+  </div>
+</footer>
+
+</body>
+</html>
