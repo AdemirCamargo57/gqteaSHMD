@@ -5,6 +5,17 @@ Linux only.
 
 ## Unreleased
 
+### Fixed
+- TDA/TDDFT excited states that PySCF's Davidson solver left unconverged because it stopped on
+  linear dependency (`lindep` 1e-12) before `td_conv_tol`: the linear-response ladder has a
+  third rung, `"small lindep"` (`lindep` 1e-16, `td_conv_tol` unchanged), tried only after
+  the two existing rungs fail (USER_MANUAL 8.6.8). In an ethylene TDA CAM-B3LYP/def2-SVP
+  project, 44 of 200 Wigner samples failed this way and stopped the `excitations` stage; the
+  failed samples tested converge on the new rung. Thioformaldehyde CIS 3S+3T/6-31G now converges
+  at the default `td_conv_tol`. Results that converged before are unchanged, and no stage
+  version or fingerprint changed; a project with samples that failed this way recovers them
+  with `--rerun-from excitations`.
+
 ### Documentation
 - A usage guide for students on the project website, `docs/student-guide.html`, linked from
   the home page: which results can be trusted today, install, a first run, the choice of method,
