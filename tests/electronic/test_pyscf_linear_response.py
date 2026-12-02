@@ -172,10 +172,80 @@ def test_response_ladder_retries_with_extra_roots(
 
 def test_response_ladder_exhausted(ethylene_symbols, ethylene_bohr, make_settings, monkeypatch):
     monkeypatch.setattr(pyscf_response, "_converged_roots", lambda td, n: False)
-    with pytest.raises(ElectronicStructureError, match="did not converge for all 2 excited states"):
+    with pytest.raises(
+        ElectronicStructureError,
+        match=r"did not converge for all 2 excited states \(tried: default, extra roots, "
+        r"small lindep;",
+    ):
         PySCFBackend(MoleculeSpec(tuple(ethylene_symbols)), _tda_settings(make_settings)).compute(
             Request(ethylene_bohr)
         )
+
+
+def test_response_ladder_ends_with_a_small_lindep_rung(
+    ethylene_symbols, ethylene_bohr, make_settings, monkeypatch
+):
+    """The third rung keeps td_conv_tol and lowers the Davidson linear-dependency threshold."""
+    calls = []
+    original = pyscf_response._converged_roots
+
+    def flaky(td, n):
+        calls.append((td.nstates, td.lindep, td.conv_tol))
+        return len(calls) > 2 and original(td, n)
+
+    monkeypatch.setattr(pyscf_response, "_converged_roots", flaky)
+    result = PySCFBackend(
+        MoleculeSpec(tuple(ethylene_symbols)), _tda_settings(make_settings)
+    ).compute(Request(ethylene_bohr))
+    assert calls == [(5, 1e-12, 1e-8), (8, 1e-12, 1e-8), (8, 1e-16, 1e-8)]
+    assert result.meta["td"] == "small lindep"
+    _, td = _direct(ethylene_symbols, ethylene_bohr, "b3lyp")
+    for label, omega in zip((S1, S2), td.e, strict=True):
+        assert abs(result.excitation_energy(label) - omega) < 1e-6
+
+
+# An ethylene Wigner sample (bohr; sample 5 of a user's project, seed 12345) at which PySCF
+# 2.14's Davidson solver stops on linear dependency (lindep 1e-12) before td_conv_tol = 1e-8 on
+# both earlier rungs (measured with one thread, 2026-12-02).
+LINDEP_ETHYLENE_BOHR = np.array(
+    [
+        [-1.248820129323865, -0.08740504211378064, 0.020691360122722404],
+        [1.2422364202707077, 0.08227935529917574, -0.008096142827278564],
+        [-2.5064360714762532, -1.5632720533122932, -0.01608846499547382],
+        [-2.4678914466581463, 1.5891189254709095, -0.15080025625510723],
+        [2.4245280146968646, -1.6392032376625505, -0.058901225170356744],
+        [2.6285137810691817, 1.6723253158877283, 0.0758209449431276],
+    ]
+)
+
+
+def test_a_linear_dependency_stop_is_recovered(ethylene_symbols, make_settings):
+    """TDA CAM-B3LYP/def2-SVP at a geometry where the first two rungs stop early (see above)."""
+    settings = _tda_settings(
+        make_settings, basis="def2-svp", functional="cam-b3lyp", scf_conv_tol=1e-10
+    )
+    result = PySCFBackend(MoleculeSpec(tuple(ethylene_symbols)), settings).compute(
+        Request(LINDEP_ETHYLENE_BOHR)
+    )
+    mol = gto.M(
+        atom=[(s, tuple(c)) for s, c in zip(ethylene_symbols, LINDEP_ETHYLENE_BOHR, strict=True)],
+        unit="Bohr",
+        basis="def2-svp",
+        verbose=0,
+    )
+    mf = dft.RKS(mol)
+    mf.xc = "cam-b3lyp"
+    mf.grids.level = 3
+    mf.conv_tol = 1e-10
+    mf.kernel()
+    td = tdscf.TDA(mf)
+    td.nstates = 5
+    td.conv_tol = 1e-7
+    td.kernel()
+    assert np.atleast_1d(td.converged)[:2].all()
+    print(f"rung {result.meta['td']}")
+    for label, omega in zip((S1, S2), td.e[:2], strict=True):
+        assert abs(result.excitation_energy(label) - omega) < 1e-7
 
 
 def _rotated_overlap_reference(xs, q):

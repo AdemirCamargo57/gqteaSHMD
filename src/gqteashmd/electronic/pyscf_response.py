@@ -17,11 +17,21 @@ from gqteashmd.electronic.pyscf_errors import wrap_failure
 from gqteashmd.errors import ElectronicStructureError
 from gqteashmd.overlaps.determinants import DeterminantExpansion
 
-# (name, extra roots in the Davidson solver, max_cycle factor). Extra roots are asked on every
-# rung: with exactly n roots the initial guess at a symmetric geometry can lack a vector of one
-# irrep, and the solver then returns a higher root as S_n without any error. Only the lowest n
-# roots are kept and used (energies, gradients, dipoles, determinant expansion).
-_LADDER: tuple[tuple[str, int, int], ...] = (("default", 3, 1), ("extra roots", 6, 3))
+# (name, extra roots in the Davidson solver, max_cycle factor, lindep). Extra roots are asked on
+# every rung: with exactly n roots the initial guess at a symmetric geometry can lack a vector of
+# one irrep, and the solver then returns a higher root as S_n without any error. Only the lowest
+# n roots are kept and used (energies, gradients, dipoles, determinant expansion).
+# lindep None keeps PySCF's default (1e-12). The last rung lowers it: PySCF 2.14's Davidson stops
+# when a new correction vector is linearly dependent on the subspace, which can happen before
+# td_conv_tol is reached (ethylene TDA CAM-B3LYP/def2-SVP Wigner samples, H2CS CIS); with 1e-16
+# it goes on and converges at the requested td_conv_tol. It runs only where both earlier rungs
+# failed, so every result they converge is unchanged.
+SMALL_LINDEP = 1e-16
+_LADDER: tuple[tuple[str, int, int, float | None], ...] = (
+    ("default", 3, 1, None),
+    ("extra roots", 6, 3, None),
+    ("small lindep", 6, 3, SMALL_LINDEP),
+)
 
 
 @dataclass(eq=False)
@@ -46,13 +56,15 @@ def _solve(
 
     method = settings.method.upper()
     label = method if singlet else f"{method} triplets"
-    for name, extra, cycle_factor in _LADDER:
+    for name, extra, cycle_factor, lindep in _LADDER:
         td = tddft.TDA(mf) if settings.method == "tda" else tddft.TDDFT(mf)
         if not singlet:
             td.singlet = False
         td.nstates = min(n_roots + extra, n_single)
         td.conv_tol = settings.td_conv_tol
         td.max_cycle = td.max_cycle * cycle_factor
+        if lindep is not None:
+            td.lindep = lindep
         try:
             td.kernel()
         except Exception as exc:
