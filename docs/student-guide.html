@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gqteashmd: a usage guide for students</title>
-<meta name="description" content="How students use gqteashmd 0.2.0: what its results can be trusted for, how to install it, run a project, choose the method, run the dynamics, read the results and check a lifetime before reporting it.">
+<meta name="description" content="How students use gqteashmd 0.3.0: what its results can be trusted for, how to install it, run a project, choose the method, run the dynamics, read the results and check a lifetime before reporting it.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,8 +34,8 @@
   <div class="wrap">
 
     <h1>gqteashmd: a usage guide for students</h1>
-    <p class="guide-byline">For release 0.2.0 · 29 November 2026 · gQTEA, State University of Goiás</p>
-    <p class="guide-lead">Use gqteashmd 0.2.0 freely for optimizations, frequencies, initial conditions and absorption spectra. Treat singlet dynamics as supervised exploratory work. Keep triplet and intersystem-crossing results out of theses and papers for now.</p>
+    <p class="guide-byline">For release 0.3.0 · 2 December 2026 · gQTEA, State University of Goiás</p>
+    <p class="guide-lead">Use gqteashmd 0.3.0 freely for optimizations, frequencies, initial conditions and absorption spectra. Treat singlet dynamics as supervised exploratory work. Keep triplet and intersystem-crossing results out of theses and papers for now.</p>
 
     <section id="use">
       <h2>What you may use it for</h2>
@@ -60,17 +60,17 @@
 
     <section id="install">
       <h2>Install</h2>
-      <p>Install the release 0.2.0 wheel into a fresh conda environment built from its lock file; it runs on Linux only.</p>
+      <p>Install the release 0.3.0 wheel into a fresh conda environment built from its lock file; it runs on Linux only.</p>
       <ol>
         <li>On Windows, install WSL2 with Oracle Linux 9 and work inside it. Native Windows is not supported.</li>
         <li>Install Miniforge (conda-forge) in Linux.</li>
-        <li>Download <code>environment.lock.txt</code> and <code>gqteashmd-0.2.0-py3-none-any.whl</code> from the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/tag/v0.2.0">v0.2.0 release</a>.</li>
+        <li>Download <code>environment.lock.txt</code> and <code>gqteashmd-0.3.0-py3-none-any.whl</code> from the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/tag/v0.3.0">v0.3.0 release</a>.</li>
         <li>Create the environment and install the wheel:</li>
       </ol>
-<pre><code>conda create -n gqteashmd-0.2.0 --file environment.lock.txt
-conda activate gqteashmd-0.2.0
-pip install --no-deps gqteashmd-0.2.0-py3-none-any.whl
-gqteashmd --version     # gqteashmd 0.2.0 (commit 320bda1)</code></pre>
+<pre><code>conda create -n gqteashmd-0.3.0 --file environment.lock.txt
+conda activate gqteashmd-0.3.0
+pip install --no-deps gqteashmd-0.3.0-py3-none-any.whl
+gqteashmd --version     # gqteashmd 0.3.0 (commit ...)</code></pre>
       <p>Keep every project on a local Linux disk, for example <code>~/gqteashmd-runs/</code>. Never use a OneDrive folder or a Windows drive (<code>/mnt/c</code>): <code>gqteashmd run</code> refuses them, because file locks and many small files fail there. Details are in the <a href="manual.html#22-install-a-release">user manual, §2.2</a>.</p>
     </section>
 

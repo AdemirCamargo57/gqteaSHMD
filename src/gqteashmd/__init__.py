@@ -2,7 +2,7 @@
 
 import logging
 
-__version__ = "0.3.0.dev0"
+__version__ = "0.3.0"
 
 # Without a handler, Python's last-resort handler would echo our log records to stderr.
 logging.getLogger("gqteashmd").addHandler(logging.NullHandler())

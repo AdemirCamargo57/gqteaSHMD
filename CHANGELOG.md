@@ -3,36 +3,62 @@
 All notable changes to gqteashmd. Versions follow SemVer 0.x; the program is
 Linux only.
 
-## Unreleased
+## 0.3.0 - 2026-12-02
+
+A small release: one fix for the `excitations` stage, and new documentation for students.
+Projects made with 0.2.0 stay valid. Nothing needs to be recomputed unless your
+`excitations` stage stopped with the error described under *Fixed*.
+
+### In short
+- **Fixed:** the `excitations` stage could stop because many TDA/TDDFT samples "did not
+  converge", although their energies were correct. These samples now converge.
+- **New:** a usage guide for students and the user manual as a web page, both on the project
+  website, and the manual as a Markdown download.
 
 ### Fixed
-- TDA/TDDFT excited states that PySCF's Davidson solver left unconverged because it stopped on
-  linear dependency (`lindep` 1e-12) before `td_conv_tol`: the linear-response ladder has a
-  third rung, `"small lindep"` (`lindep` 1e-16, `td_conv_tol` unchanged), tried only after
-  the two existing rungs fail (USER_MANUAL 8.6.8). In an ethylene TDA CAM-B3LYP/def2-SVP
-  project, 44 of 200 Wigner samples failed this way and stopped the `excitations` stage; the
-  failed samples tested converge on the new rung. Thioformaldehyde CIS 3S+3T/6-31G now converges
-  at the default `td_conv_tol`. Results that converged before are unchanged, and no stage
-  version or fingerprint changed; a project with samples that failed this way recovers them
-  with `--rerun-from excitations`.
+- **TDA/TDDFT excited states reported as "did not converge".**
+  - *What you saw:* `gqteashmd run` stopped at `excitations` with exit code 4 and a message
+    like `44 of 200 samples failed, more than max_failed_fraction = 0.05: sample 5: TDA did not
+    converge for all 2 excited states (tried: default, extra roots; td_conv_tol = 1e-08)`.
+  - *Why:* PySCF's solver for the excited states stopped a little before it reached the
+    requested accuracy (`td_conv_tol`), because its working vectors became numerically
+    redundant. The excitation energies were already right; only the "converged" flag was
+    missing.
+  - *What changed:* when the two existing attempts fail, gqteashmd now makes a third one,
+    named `small lindep`, that lets the solver continue (its linear-dependency threshold
+    `lindep` goes from 1e-12 to 1e-16). Your `td_conv_tol` is kept. A calculation that
+    converged before takes exactly the same path and gives the same numbers. This applies to
+    singlets and triplets, TDA and TDDFT, in `excitations`, `dynamics` and `single-point`.
+  - *Measured:* in an ethylene TDA CAM-B3LYP/def2-SVP project, 44 of 200 Wigner samples had
+    failed. The failed samples tested now converge, with the same energies (to 1e-5 eV) as a
+    solve at a looser `td_conv_tol`. Thioformaldehyde CIS 3S+3T/6-31G, which did not
+    converge at the default `td_conv_tol` in 0.2.0, now converges too (USER_MANUAL 8.6.8).
 
 ### Documentation
-- A usage guide for students on the project website, `docs/student-guide.html`, linked from
-  the home page: which results can be trusted today, install, a first run, the choice of method,
-  the dynamics settings, the result files to read, the checklist before a lifetime is reported,
-  and the exit codes. The site tests check its links and manual anchors and that it names the
-  current release.
-- The user manual as a web page, `docs/manual.html`, in the guide's style, generated from
-  `USER_MANUAL.md` by `tools/site/make_manual.py`: formulas drawn by KaTeX (a copy in
-  `docs/vendor/katex/`, MIT licence), GitHub's section anchors, and section references (§4.2)
-  linked. The website links to it instead of the Markdown on GitHub. A site test fails when the
-  page is out of date with `USER_MANUAL.md`.
-- The manual can also be downloaded as Markdown from the website (`docs/USER_MANUAL.md`, a
-  copy the same script writes), from the home page and the manual page.
+- **A usage guide for students** on the project website (`docs/student-guide.html`, linked
+  from the home page): which results can be trusted today, how to install, a first run, the
+  choice of method, the dynamics settings, the result files to read, the checklist before a
+  lifetime is reported, and the exit codes.
+- **The user manual as a web page** (`docs/manual.html`, linked from the website), with the
+  formulas drawn in the browser and every section reference (§4.2) a link. It is generated
+  from `USER_MANUAL.md`, and a test fails when it is out of date.
+- **The manual as a Markdown download** from the home page and the manual page.
 
-### Development environment
-- `environment.yml` and `environment.lock.txt` add `markdown-it-py` and `mdit-py-plugins`
-  (with `mdurl`), used only to build and test the HTML manual.
+### Upgrade notes
+- **No stage version and no fingerprint changed.** A project computed with 0.2.0 is still up
+  to date: `gqteashmd run` with 0.3.0 continues it where it stopped.
+- **If your `excitations` stage stopped with the error above**, run
+  `gqteashmd run <input>.toml --rerun-from excitations` with 0.3.0. Leave the input as it is:
+  the samples that failed now converge. (With 0.2.0 the workaround was
+  `[electronic] td_conv_tol = 1e-7`; it is no longer needed.)
+- Install 0.3.0 into a **new** conda environment built from its own lock file
+  (USER_MANUAL 2.2).
+
+### Environment
+- The runtime packages are the same as in 0.2.0: Python 3.12.16, PySCF 2.14.0, NumPy 2.5.4,
+  SciPy 1.18.1, h5py 3.16.0, geomeTRIC 1.1.1, pydantic 2.14.3.
+- `environment.yml` and `environment.lock.txt` add three packages used only to build and test
+  the web page of the manual: `markdown-it-py`, `mdit-py-plugins` and `mdurl`.
 
 ## 0.2.0 - 2026-11-29
 
