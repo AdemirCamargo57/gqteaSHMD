@@ -5,6 +5,18 @@ Linux only.
 
 ## Unreleased
 
+### Documentation
+- **A ready-made test input on the website.** The *Install* section of the home page offers
+  `water-test.toml` and `water.xyz` (in `docs/examples/`) to download, by link or with `curl`,
+  and shows the input. It runs water at CIS/STO-3G through all eight stages in about 10 s on
+  4 cores, to check an installation; it is not a physical result. The student guide and the
+  manual's quick start (§3) point to it.
+
+### Tests and CI
+- The slow tests run in CI as three parallel jobs, each under GitHub's 6 h limit (one job took
+  5 h 30 min at 0.3.0; the whole run now takes about 2 h 20 min), and every passing test step
+  writes its slowest tests as an annotation.
+
 ## 0.3.0 - 2026-12-02
 
 A small release: one fix for the `excitations` stage, and new documentation for students.
