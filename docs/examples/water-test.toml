@@ -1,0 +1,67 @@
+# gqteashmd test input: water, a few minutes on a laptop.
+# It runs every stage once, from the geometry to the analysis, to show that the program
+# works on your machine. It is NOT a physical result: CIS/STO-3G water and three short
+# trajectories give no meaningful lifetime. For a real study see the student guide.
+#
+# Put this file and water.xyz in one folder on the Linux filesystem (in WSL, not under
+# /mnt/c or a OneDrive folder), then run:
+#   gqteashmd validate water-test.toml
+#   gqteashmd run water-test.toml
+# The results go to the folder "run" next to this file; read run/07_analysis/report.md.
+schema_version = 1
+
+[project]
+name = "water_test"
+directory = "run"             # results folder, relative to this file
+seed = 12345                  # master random seed: the same seed gives the same samples
+
+[molecule]
+geometry = "water.xyz"        # XYZ file in Angstrom, next to this file
+charge = 0
+multiplicity = 1
+
+[resources]
+# Adapt the two REQUIRED values to your machine: the cores and the RAM (MB) you allow
+# gqteashmd to use. max_parallel_tasks x threads_per_task must not exceed total_cores, and
+# max_parallel_tasks x memory_mb_per_task must not exceed total_memory_mb.
+total_cores = 4
+total_memory_mb = 4000
+max_parallel_tasks = 2        # tasks running at the same time
+threads_per_task = 2          # threads per task
+memory_mb_per_task = 1500     # memory per task (MB)
+
+[electronic]
+method = "tda"                # with functional = "hf" this is CIS
+functional = "hf"
+basis = "sto-3g"              # the smallest basis set: fast, not accurate
+singlets = 5                  # S0 to S4: states above the initial state S1 keep the overlaps
+                              # reliable (with 3 states the trajectories end early, see
+                              # "overlap_failure" in the manual)
+
+[optimize]
+enabled = true                # optimize the ground-state geometry first
+
+[frequencies]
+method = "auto"               # analytic Hessian for CIS ground state (Hartree-Fock)
+
+[sampling]
+n_samples = 10                # Wigner samples of geometries and velocities (200 in a study)
+temperature_K = 0.0           # zero-point distribution
+
+[excitations]
+samples_per_task = 5          # several samples per task: start-up dominates for cheap methods
+
+[selection]
+mode = "fixed"                # start every trajectory in one state ...
+states = ["S1"]               # ... S1
+n_trajectories = 3            # three trajectories (100 or more in a study)
+
+[dynamics]
+tmax_fs = 4.0                 # length of each trajectory (fs); a multiple of dt_fs
+dt_fs = 0.5                   # nuclear time step (fs)
+coupling = "overlap"          # couplings from wavefunction overlaps (every method)
+hopping = "sharc"             # surface hopping as in SHARC
+decoherence = "edc"           # energy-based decoherence correction
+
+[analysis]
+fit_states = ["S1", "S2", "S3", "S4"]   # the fit follows the excited-state population

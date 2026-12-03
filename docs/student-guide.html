@@ -76,7 +76,7 @@ gqteashmd --version     # gqteashmd 0.3.0 (commit ...)</code></pre>
 
     <section id="first-run">
       <h2>Your first run</h2>
-      <p>One input file drives the whole workflow, and <code>gqteashmd run</code> takes it from the XYZ file to the analysis. Start with the one-minute water example of the <a href="manual.html#3-quick-start">manual's quick start</a> before your own molecule.</p>
+      <p>One input file drives the whole workflow, and <code>gqteashmd run</code> takes it from the XYZ file to the analysis. Before your own molecule, run the ten-second water test of the <a href="index.html#install">home page</a> (download <a href="examples/water-test.toml" download>water-test.toml</a> and <a href="examples/water.xyz" download>water.xyz</a>, then <code>gqteashmd run water-test.toml</code>): it checks the installation through every stage. The <a href="manual.html#3-quick-start">manual's quick start</a> builds a similar example from the template.</p>
       <ol>
         <li>Make a directory and write a commented template:<br><code>mkdir -p ~/gqteashmd-runs/mymol &amp;&amp; cd ~/gqteashmd-runs/mymol &amp;&amp; gqteashmd init input.toml</code></li>
         <li>Put the geometry in <code>molecule.xyz</code> (ångström). Set <code>charge</code> and <code>multiplicity</code> (only 1 is supported).</li>

@@ -96,6 +96,8 @@ Keep project directories on a **local Linux disk**, for example `~/gqteashmd-run
 
 **[IMPLEMENTED]**
 
+**A ready-made test input.** The project website offers a complete, commented input, [`docs/examples/water-test.toml`](docs/examples/water-test.toml) with its geometry [`docs/examples/water.xyz`](docs/examples/water.xyz) (download links in the *Install* section of the home page). It runs water at CIS/STO-3G through all eight stages, from `prepare` to `analysis` (10 samples, 3 trajectories of 4 fs, `singlets = 5` so that the overlaps stay reliable), in about 10 s on 4 cores (measured with the 0.3.0 wheel, 2026-12-03; all 3 trajectories `finished`). Put both files in one folder on the Linux filesystem and run `gqteashmd run water-test.toml`; two analysis warnings are expected (a small ensemble, and `no_decay`: nothing decays in 4 fs). It checks the installation and is not a physical result. The steps below build a similar example from the template.
+
 ```bash
 mkdir -p ~/gqteashmd-runs/water && cd ~/gqteashmd-runs/water
 gqteashmd init input.toml                  # writes a commented template

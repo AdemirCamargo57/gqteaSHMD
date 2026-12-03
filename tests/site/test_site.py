@@ -19,6 +19,9 @@ GUIDE = DOCS / "student-guide.html"
 MANUAL = DOCS / "manual.html"
 PAGES = ("index.html", "student-guide.html", "manual.html")
 SAMPLE_INPUT = ROOT / "tools" / "sharc_compare" / "p9b" / "ethylene_seed2028.toml"
+EXAMPLE_INPUT = DOCS / "examples" / "water-test.toml"
+EXAMPLE_GEOMETRY = DOCS / "examples" / "water.xyz"
+SITE_URL = "https://ademircamargo57.github.io/gqteaSHMD/"
 # Written by hand: no local path may appear in them (the generated manual quotes example paths).
 HAND_WRITTEN = (
     "index.html",
@@ -29,6 +32,8 @@ HAND_WRITTEN = (
     "icon.svg",
     "trajectory.json",
     ".nojekyll",
+    "examples/water-test.toml",
+    "examples/water.xyz",
 )
 SITE_FILES = (
     *HAND_WRITTEN,
@@ -254,3 +259,56 @@ def test_no_local_path_in_the_site_files():
         # separator after them.
         for pattern in (r"/home/\w", r"/mnt/[a-z]/", r"[A-Za-z]:\\", r"OneDrive[/\\]"):
             assert not re.search(pattern, text), (name, pattern)
+
+
+def _example_input_text() -> str:
+    text = INDEX.read_text(encoding="utf-8")
+    m = re.search(
+        r'<details class="example-input">\s*<summary>[^<]*</summary>\s*'
+        r"<pre><code>(.*?)</code></pre>",
+        text,
+        re.S,
+    )
+    assert m, "no example input on the home page"
+    return html.unescape(m.group(1))
+
+
+def test_the_example_input_on_the_page_is_the_download():
+    assert _example_input_text() == EXAMPLE_INPUT.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["index.html", "student-guide.html"])
+def test_the_pages_offer_the_example_files_for_download(name):
+    text = (DOCS / name).read_text(encoding="utf-8")
+    for path in ("examples/water-test.toml", "examples/water.xyz"):
+        assert f'<a href="{path}" download>' in text, (name, path)
+
+
+def test_the_download_commands_name_site_files():
+    text = INDEX.read_text(encoding="utf-8")
+    urls = re.findall(r"curl -LO (\S+)", text)
+    assert len(urls) == 2
+    for url in urls:
+        assert url.startswith(SITE_URL), url
+        assert (DOCS / url.removeprefix(SITE_URL)).is_file(), url
+
+
+def test_the_example_input_validates(tmp_path):
+    shutil.copy(EXAMPLE_INPUT, tmp_path / EXAMPLE_INPUT.name)
+    shutil.copy(EXAMPLE_GEOMETRY, tmp_path / EXAMPLE_GEOMETRY.name)
+    assert cli_main(["validate", str(tmp_path / EXAMPLE_INPUT.name)]) == 0
+
+
+@pytest.mark.pyscf
+@pytest.mark.slow
+def test_the_example_input_runs_to_the_analysis(tmp_path):
+    """The home page promises a run through all eight stages with every trajectory finished."""
+    shutil.copy(EXAMPLE_INPUT, tmp_path / EXAMPLE_INPUT.name)
+    shutil.copy(EXAMPLE_GEOMETRY, tmp_path / EXAMPLE_GEOMETRY.name)
+    assert cli_main(["run", str(tmp_path / EXAMPLE_INPUT.name)]) == 0
+    run = tmp_path / "run"
+    summary = json.loads((run / "06_dynamics" / "dynamics_summary.json").read_text())
+    outcomes = [row["outcome"] for row in summary["trajectories"]]
+    assert outcomes == ["finished"] * 3
+    analysis = json.loads((run / "07_analysis" / "analysis.json").read_text())
+    assert analysis["n_complete"] == 3
