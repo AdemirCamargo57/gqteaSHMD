@@ -10,7 +10,7 @@ jobs:
   # The tests run in the exact environment of environment.lock.txt (the tested and released
   # one), so a new conda-forge build cannot change a result between two runs of the same tree.
   test:
-    name: tests (Oracle Linux 9)
+    name: fast tests (Oracle Linux 9)
     runs-on: ubuntu-latest
     container: oraclelinux:9
     defaults:
@@ -35,8 +35,41 @@ jobs:
         run: mypy
       - name: Fast tests
         run: bash .github/scripts/pytest-annotate.sh -m "not slow"
+
+  # The slow tests in three parallel shards, each a job with its own 6 h limit (one job took
+  # 5 h 30 min at release 0.3.0). The shards select every slow test exactly once: the Tully
+  # exact-comparison file against every other file, and inside it -k X against -k "not X".
+  slow:
+    name: slow tests (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    container: oraclelinux:9
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: tully-sharc-hopping
+            args: tests/validation/test_tully_exact.py -m slow -k test_sharc_hopping_matches_exact
+          - shard: tully-other
+            args: tests/validation/test_tully_exact.py -m slow -k "not test_sharc_hopping_matches_exact"
+          - shard: other
+            args: -m slow --ignore=tests/validation/test_tully_exact.py
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - name: Install base tools
+        run: dnf install -y git tar bzip2 findutils procps-ng
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: gqteashmd-dev
+          create-args: --file environment.lock.txt
+          cache-environment: true
+          cache-environment-key: lock-${{ hashFiles('environment.lock.txt') }}
+      - name: Install gqteashmd
+        run: pip install -e . --no-deps
       - name: Slow tests
-        run: bash .github/scripts/pytest-annotate.sh -m slow
+        run: bash .github/scripts/pytest-annotate.sh ${{ matrix.args }}
 
   # Report only: the fast tests in a fresh environment from the loose environment.yml, to see
   # new conda-forge builds coming. A failure here does not fail the workflow.

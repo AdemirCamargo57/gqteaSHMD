@@ -60,12 +60,16 @@ tests, marker `sharc`), never imported by `gqteashmd`.
 ## Continuous integration
 `.github/workflows/ci.yml` runs in an `oraclelinux:9` container. The job `test` installs the
 exact environment of `environment.lock.txt` (the tested and released one) and runs the lint,
-mypy, the fast and the slow tests. **When `environment.yml` changes, export a new lock**
+mypy and the fast tests; the job `slow` runs the slow tests in three parallel shards
+(`tully-sharc-hopping`, `tully-other`, `other`), each a job with its own 6 h limit, which
+together select every slow test exactly once (check with `pytest --collect-only` when you add
+a slow test file that may need a shard of its own). **When `environment.yml` changes, export a new lock**
 (`conda list -n gqteashmd-dev --explicit --md5 > environment.lock.txt`) in the same branch,
 or CI keeps testing the old environment. The nightly job `drift` (also started by hand with
 "Run workflow") solves `environment.yml` afresh, writes the package versions as a notice
-annotation and runs the fast tests; it reports only and never fails the workflow. Failures and
-the drift versions are readable without a login as annotations:
+annotation and runs the fast tests; it reports only and never fails the workflow. Failures,
+the drift versions and, for every passing test step, its summary line and its 15 slowest tests
+(`--durations=15`) are readable without a login as annotations:
 `https://api.github.com/repos/AdemirCamargo57/gqteaSHMD/check-runs/<job id>/annotations`.
 
 ## Making a release
