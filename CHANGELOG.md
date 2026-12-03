@@ -3,6 +3,8 @@
 All notable changes to gqteashmd. Versions follow SemVer 0.x; the program is
 Linux only.
 
+## Unreleased
+
 ## 0.3.0 - 2026-12-02
 
 A small release: one fix for the `excitations` stage, and new documentation for students.
