@@ -34,7 +34,13 @@ from gqteashmd.trajectory.spin_expansion import (
     spin_free_rows,
 )
 from gqteashmd.trajectory.store import RestartStore, StepLog, log_row, write_output_h5
-from gqteashmd.trajectory.text_output import write_text_outputs
+from gqteashmd.trajectory.text_output import (
+    STEPS_TEXT_FILE,
+    append_steps_line,
+    format_steps_line,
+    write_steps_dat,
+    write_text_outputs,
+)
 from gqteashmd.util.fileio import read_json, write_json_atomic
 
 log = logging.getLogger("gqteashmd.trajectory.runner")
@@ -164,6 +170,10 @@ class TrajectoryRunner:
             model.n_dof,
             n_spin_free=model.n_spin_free if self.triplets else None,
         )
+        # steps.dat, the readable live view of the log: E_tot(0) and the previous active state
+        self._steps_labels = [str(label) for label in model.labels]
+        self._steps_e0: float | None = None
+        self._steps_previous: int | None = None
 
     # ---------------------------------------------------------------- public
     def run(self, initial: InitialConditions, source: RandomSource) -> dict[str, Any]:
@@ -195,6 +205,7 @@ class TrajectoryRunner:
         self, initial: InitialConditions, source: RandomSource
     ) -> tuple[TrajectoryState | None, RandomSource, Progress]:
         self.log.truncate(0)
+        self._rewrite_steps()
         progress = Progress()
         self.model.backend.reset()
         self.model.active = int(initial.active)
@@ -233,6 +244,7 @@ class TrajectoryRunner:
                 f"cannot resume from the restart in {self.restarts.directory}: "
                 f"{type(exc).__name__}: {exc}"
             ) from exc
+        self._rewrite_steps()  # steps.dat follows the log, truncated to the restart
         log.info(
             "resumed from restart generation %s at t = %.4f fs",
             generation.name,
@@ -445,9 +457,36 @@ class TrajectoryRunner:
         )
         if self.triplets:
             values.update(self._mch_columns(state, record))
-        self.log.append(log_row(self.log.dtype, **values))
+        row = log_row(self.log.dtype, **values)
+        self.log.append(row)
+        self._append_steps(row)
         progress.log_records += 1
         progress.pending_rejections = 0
+
+    def _rewrite_steps(self) -> None:
+        """steps.dat afresh from the log (a fresh start or a resume)."""
+        rows = self.log.read()
+        write_steps_dat(
+            self.directory / STEPS_TEXT_FILE, rows, self._steps_labels, spin_free=self.triplets
+        )
+        self._steps_e0 = float(rows[0]["e_total"]) if len(rows) else None
+        key = "active_mch" if self.triplets else "active"
+        self._steps_previous = int(rows[-1][key]) if len(rows) else None
+
+    def _append_steps(self, row: np.ndarray) -> None:
+        """The steps.dat line of a record just appended to the log."""
+        record = row.reshape(1)[0]
+        if self._steps_e0 is None:
+            self._steps_e0 = float(record["e_total"])
+        line = format_steps_line(
+            record,
+            self._steps_labels,
+            e_total0=self._steps_e0,
+            spin_free=self.triplets,
+            previous=self._steps_previous,
+        )
+        append_steps_line(self.directory / STEPS_TEXT_FILE, line)
+        self._steps_previous = int(record["active_mch" if self.triplets else "active"])
 
     def _mch_columns(self, state: TrajectoryState, record: StepRecord | None) -> dict[str, Any]:
         """The MCH columns of a triplet run's log row (spec 4.1): from the StepRecord, or for
