@@ -570,6 +570,7 @@ Until then, an input file that contains one of these sections or keys is rejecte
 | `gqteashmd stop INPUT` | Asks the running controller to stop gracefully |
 | `gqteashmd single-point INPUT [--json FILE] [--log FILE]` | Computes the electronic structure at the input geometry (§5.3) |
 | `gqteashmd model-dynamics INPUT [--json FILE]` | Runs a surface-hopping ensemble on one of Tully's 1D models (branching probabilities) or on an LVC model (population ensemble) (§5.7, §5.7.1) |
+| `gqteashmd export-text PATH` | Writes the text copies `output.dat`, `TRAJEC.xyz` and `VELOC.xyz` (§6) next to every `output.h5` of a project. `PATH` is the project directory, its input file, or one trajectory directory. For projects whose trajectories ended before these files existed; it overwrites the copies and changes nothing else (exit 2 if no `output.h5` is found, 3 if one cannot be read) |
 | `gqteashmd --version` | Prints the version and, when known, the commit the installation comes from: `gqteashmd 0.2.0 (commit 1234abc)`, with `, dirty` when the source tree had uncommitted changes |
 
 ### 5.1 Exit codes
@@ -1431,6 +1432,9 @@ and, with a `[dynamics]` table, after `selection`:
     ├── dynamics_summary.md     # the same, to read
     └── tasks/traj_00000/       # one directory per trajectory; the number is the `index` in trajectories.json
         ├── output.h5           # the trajectory, thinned by output_every (HDF5, with units), see below
+        ├── output.dat          # the same records as a text table (space-separated, # header), see below
+        ├── TRAJEC.xyz          # the geometries of output.h5 as a multi-frame XYZ file (angstrom), for a viewer
+        ├── VELOC.xyz           # the velocities in the same layout (bohr per atomic unit of time)
         ├── steps.log           # binary log of every accepted (sub)step (not for reading; output.h5 is built from it)
         ├── progress.json       # grid step, time (fs), active state and outcome, rewritten after every accepted step
         ├── restart/            # gen_<g>/ (state.npz, electronic.npz, meta.json) and `current` (names the newest complete generation)
@@ -1645,6 +1649,12 @@ Which records are kept: with `output_every = n`, the records at full steps (`tic
 | `hop_from_diag`, `hop_to_diag` | $M$ | diagonal state index (−1 = no hop) | the hop of this step in the diagonal basis |
 
 `e_total` is the diagonal-basis $E_{\text{tot}}$ (the active eigenvalue plus the kinetic energy); the other datasets are as above. **The kept-row rule of schema 2:** besides the records listed above, **every record whose active spin-free state differs from the previous record's** is kept, so every spin-free change is in the file at its own time (in a halved interval this adds substep records, `ticks > 0`, which the analysis grid ignores like event records). The binary `steps.log` of a triplet run holds the diagonal columns of the core and four more (`energies_diag`, `active_mch`, `energies_sf`, `populations_mch`); $\mathbf U$ is not logged.
+
+**`output.dat`, `TRAJEC.xyz`, `VELOC.xyz`** [IMPLEMENTED, after release 0.3.0]: text copies of `output.h5`, written next to it right after it, from the finished file, so they hold **exactly its records** (also the substep records of a halved interval, whose times are not 0.5 fs apart) and its units. Nothing reads them back; `output.h5` stays the file the analysis uses. For trajectories that ended before these files existed, `gqteashmd export-text` (§5) writes them.
+
+- **`output.dat`**: one row per record, columns separated by blanks, so it loads in gnuplot (`plot "output.dat" using 1:17`), `numpy.loadtxt`, Origin or a spreadsheet. The header lines start with `#`: a title, every file attribute of `output.h5` (`task`, `sample`, `initial_state`, `outcome`, `message`, `dt_fs`, `state_labels`, `symbols`, ...; a newline inside a value becomes a blank), then one line per column, `# column <number> <name> [<units>]`. The columns are the datasets of the table above in its order, without `positions` and `velocities`: a dataset with one value per record is one column (`time_fs` is column 1); a dataset with one value per state is one column per state, named `energies[S0]`, `energies[S1]`, ...; with triplets the spin-free ones are named by label and the diagonal ones (`coefficients_*`, `probabilities`, `*_diag`) by their 0-based diagonal index, `energies_diag[0]`, ... Integers (counters, state indices, flags) are written as integers, the rest as `%.10e` (11 significant digits). For the water and ethylene runs of this manual with three singlets, `e_total` is column 17 and the populations are columns 19-21.
+- **`TRAJEC.xyz`**: one XYZ frame per record, positions in **ångström**; the comment line of each frame gives `t = … fs`, the active state (with triplets the active spin-free state) and `E_tot = … Eh`. VMD (`vmd TRAJEC.xyz`), gqteaWinToga, Jmol and Avogadro read it as a movie. The atom names are the `symbols` attribute (`X` if a file has none).
+- **`VELOC.xyz`**: the velocities in the same layout, in **bohr per atomic unit of time** (as in `output.h5`).
 
 **`steps.log`, `progress.json`, `restart/`** [IMPLEMENTED, P7b]: `steps.log` is a binary file of fixed-size records (one per accepted (sub)step; do not edit); `progress.json` has `grid_step`, `time_fs`, `active` (label; with triplets the active spin-free state) and `outcome` (`null` while the trajectory runs) and is rewritten after every accepted step, so you can read it while the run goes on (`gqteashmd status` does not show it). `restart/gen_<g>/` holds the core restart (`state.npz`), the electronic snapshot (`electronic.npz`) and `meta.json` (counters and the position inside a halved interval); `restart/current` names the newest complete generation (§8.16.6).
 
