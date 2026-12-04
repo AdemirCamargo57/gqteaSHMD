@@ -474,7 +474,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     result = compare_tools(
         args.sharc,
         [s.task_id for s in inputs.starts],
-        n_total=round(dyn.tmax_fs / dyn.dt_fs),
+        n_total=dyn.total_steps,
         dt_fs=dyn.dt_fs,
         n_states=inputs.config.electronic.singlets,
         sharc_home=args.sharc_home,

@@ -130,7 +130,8 @@ n_trajectories = 100          # number of trajectories to start
 allow_fewer = false           # accept fewer trajectories if too few pass the selection
 
 # [dynamics]                         # remove the leading '# ' to run trajectories
-# tmax_fs = 100.0                    # must be a multiple of dt_fs
+# tmax_fs = 100.0                    # length of each trajectory: a multiple of dt_fs, or
+# n_steps = 200                     # instead: the number of steps of dt_fs (give one of the two)
 # dt_fs = 0.5
 # coupling = "overlap"               # "nacdr" needs method = "casscf"
 # hopping = "sharc"
