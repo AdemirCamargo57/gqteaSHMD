@@ -268,6 +268,36 @@ def _cmd_stop(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export_text(args: argparse.Namespace) -> int:
+    """Write output.dat, TRAJEC.xyz and VELOC.xyz next to every output.h5 of a project."""
+    from gqteashmd.trajectory.text_output import write_text_outputs
+
+    path = Path(args.path)
+    if not path.exists():
+        raise ConfigError(f"export-text {path}: the path does not exist.")
+    root = (
+        ProjectLayout(load_config(path).config.project.directory).root if path.is_file() else path
+    )
+    if (root / "output.h5").is_file():
+        files = [root / "output.h5"]
+    else:
+        files = sorted(root.glob("*/tasks/*/output.h5"))
+    if not files:
+        raise ConfigError(
+            f"export-text: no output.h5 in {root} or in its <stage>/tasks/<task>/ directories; "
+            "give a project directory, its input file or one trajectory directory."
+        )
+    for output_h5 in files:
+        try:
+            written = write_text_outputs(output_h5)
+        except (ValueError, OSError) as exc:
+            raise ProjectError(f"export-text: {output_h5}: {exc}") from exc
+        print(f"{output_h5.parent}: {', '.join(p.name for p in written)}")
+    noun = "trajectory" if len(files) == 1 else "trajectories"
+    print(f"Wrote the text files of {len(files)} {noun}.")
+    return 0
+
+
 def _check_json_output(path: Path) -> None:
     """The parent of the --json file must be an existing writable directory (nothing is created)."""
     parent = path.parent
@@ -616,6 +646,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_md.add_argument("input", type=Path)
     p_md.add_argument("--json", type=Path, help="write the branching results to this JSON file")
     p_md.set_defaults(func=_cmd_model_dynamics)
+
+    p_export = sub.add_parser(
+        "export-text",
+        help="write output.dat, TRAJEC.xyz and VELOC.xyz next to every output.h5 of a project",
+    )
+    p_export.add_argument(
+        "path", type=Path, help="project directory, its input file, or one trajectory directory"
+    )
+    p_export.set_defaults(func=_cmd_export_text)
     return parser
 
 

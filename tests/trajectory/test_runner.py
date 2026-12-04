@@ -76,6 +76,18 @@ def test_a_run_finishes_and_writes_its_files(tmp_path):
     assert json.loads((d / "progress.json").read_text())["outcome"] == "finished"
 
 
+def test_a_run_writes_the_text_copies_next_to_output_h5(tmp_path):
+    pytest.importorskip("h5py")
+    _, d = _run(tmp_path)
+    records = [
+        line for line in (d / "output.dat").read_text().splitlines() if not line.startswith("#")
+    ]
+    assert len(records) == N + 1
+    frames = (d / "TRAJEC.xyz").read_text().splitlines()
+    assert len(frames) == (N + 1) * (2 + 3)  # 9 coordinates = 3 atoms per frame
+    assert len((d / "VELOC.xyz").read_text().splitlines()) == len(frames)
+
+
 def test_the_runner_equals_the_manual_core_loop(tmp_path):
     model = _model()
     adapter = BackendModel(ModelBackend(model), model.masses, coupling="overlap")

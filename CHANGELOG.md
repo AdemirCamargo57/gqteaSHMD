@@ -5,6 +5,17 @@ Linux only.
 
 ## Unreleased
 
+### Added
+- **Text copies of every trajectory.** Next to each `output.h5` the `dynamics` stage now also
+  writes `output.dat` (every record as a table with a commented header: times, states, hops,
+  energies, populations, amplitudes, probabilities, with their units), `TRAJEC.xyz` (the
+  geometries in ångström, a movie for VMD or gqteaWinToga) and `VELOC.xyz` (the velocities).
+  They hold exactly the records of `output.h5`. Results, `output.h5` and the stage
+  fingerprints are unchanged, so no project needs to be recomputed.
+- **`gqteashmd export-text PATH`** writes the same three files for a project whose trajectories
+  ended before this version (give the project directory, its input file, or one trajectory
+  directory); it takes seconds.
+
 ### Documentation
 - **A ready-made test input on the website.** The *Install* section of the home page offers
   `water-test.toml` and `water.xyz` (in `docs/examples/`) to download, by link or with `curl`,
