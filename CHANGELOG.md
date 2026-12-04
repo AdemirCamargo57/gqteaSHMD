@@ -15,6 +15,17 @@ Linux only.
 - **`gqteashmd export-text PATH`** writes the same three files for a project whose trajectories
   ended before this version (give the project directory, its input file, or one trajectory
   directory); it takes seconds.
+- **Run length as a number of steps.** `[dynamics]` takes either `tmax_fs` (as before) or the
+  new `n_steps` (the number of steps of `dt_fs`), exactly one of the two: `n_steps = 200` with
+  `dt_fs = 0.5` is the same run as `tmax_fs = 100.0`. Both or neither is an input error.
+  Like `tmax_fs`, raising `n_steps` continues finished trajectories, and switching between the
+  two equivalent forms recomputes nothing. Existing inputs are unchanged.
+- **A live `steps.dat` for every trajectory.** Next to `steps.log` the `dynamics` stage writes
+  `steps.dat`, one readable line per accepted step while the trajectory runs: time, active
+  state, total and kinetic energy, the drift from t = 0, the overlap, hops, rejections, and
+  every state's energy and population (energies in eV). Follow it with
+  `tail -f 06_dynamics/tasks/traj_00000/steps.dat`. After a crash and resume it is rebuilt to
+  match the restart.
 
 ### Documentation
 - **A ready-made test input on the website.** The *Install* section of the home page offers
