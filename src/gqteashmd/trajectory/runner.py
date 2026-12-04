@@ -34,6 +34,7 @@ from gqteashmd.trajectory.spin_expansion import (
     spin_free_rows,
 )
 from gqteashmd.trajectory.store import RestartStore, StepLog, log_row, write_output_h5
+from gqteashmd.trajectory.text_output import write_text_outputs
 from gqteashmd.util.fileio import read_json, write_json_atomic
 
 log = logging.getLogger("gqteashmd.trajectory.runner")
@@ -513,6 +514,7 @@ class TrajectoryRunner:
             attrs=attrs,
             **counts,
         )
+        write_text_outputs(self.directory / OUTPUT_FILE)  # output.dat, TRAJEC.xyz, VELOC.xyz
         rows = self.log.read()
         column = "active_mch" if self.triplets else "active"  # PR6: the spin-free state
         final = int(rows[column][-1]) if rows.size else None
