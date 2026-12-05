@@ -43,7 +43,7 @@
         <div class="download">
           <a id="download-btn" class="btn-download" href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/latest">
             <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span id="download-label">Get gqteashmd 0.3.0</span>
+            <span id="download-label">Get gqteashmd 0.4.0</span>
           </a>
           <p class="download-meta" id="download-meta">Linux only. Free and open source, MIT license.</p>
           <p class="download-links"><a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases">Release notes and earlier versions</a></p>
@@ -147,7 +147,7 @@
   <section id="new" class="section section-alt">
     <div class="wrap feature-grid">
       <div class="feature-text">
-        <p class="feature-tag">Release 0.3.0</p>
+        <p class="feature-tag">Release 0.4.0</p>
         <h2>One input file, one command</h2>
         <p>The input on the right is the real input of the 100-trajectory ethylene ensemble shown on this page. Everything not written in it takes its documented default (the populations figure below was computed with the complete-trajectory rule, <code>estimator = "complete"</code>, not today's default). <code>gqteashmd run input.toml</code> then runs every stage to the end.</p>
         <ul class="feature-list">
@@ -387,15 +387,15 @@ dt_fs = 0.5
         <ol class="steps">
           <li>
             <h3>Download the release</h3>
-            <p>From the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/latest">latest release</a>, download <code>environment.lock.txt</code> and the wheel, <code>gqteashmd-0.3.0-py3-none-any.whl</code>.</p>
+            <p>From the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/latest">latest release</a>, download <code>environment.lock.txt</code> and the wheel, <code>gqteashmd-0.4.0-py3-none-any.whl</code>.</p>
           </li>
           <li>
             <h3>Create the environment</h3>
-            <p>In a Linux shell: <code>conda create -n gqteashmd-0.3.0 --file environment.lock.txt</code>, then <code>conda activate gqteashmd-0.3.0</code>. The lock file gives the exact packages the release was tested with.</p>
+            <p>In a Linux shell: <code>conda create -n gqteashmd-0.4.0 --file environment.lock.txt</code>, then <code>conda activate gqteashmd-0.4.0</code>. The lock file gives the exact packages the release was tested with.</p>
           </li>
           <li>
             <h3>Install the program</h3>
-            <p><code>pip install --no-deps gqteashmd-0.3.0-py3-none-any.whl</code>. Check it with <code>gqteashmd --version</code>, which names the version and the commit it was built from.</p>
+            <p><code>pip install --no-deps gqteashmd-0.4.0-py3-none-any.whl</code>. Check it with <code>gqteashmd --version</code>, which names the version and the commit it was built from.</p>
           </li>
           <li>
             <h3>Test the installation</h3>
