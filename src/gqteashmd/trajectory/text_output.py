@@ -11,6 +11,11 @@
 The files are read from the finished output.h5, so they hold exactly its records and units
 (no conversion except the positions to angstrom). They are copies: nothing reads them back.
 h5py is imported inside the function.
+
+``steps.dat`` is the live view: one line per steps.log record (every accepted (sub)step), energies
+in eV, written by the runner while the trajectory runs (``append_steps_line``) and rewritten from
+steps.log whenever the runner starts or resumes (``write_steps_dat``), so it always matches the
+restart. Nothing reads it back either.
 """
 
 from __future__ import annotations
@@ -21,12 +26,13 @@ from typing import Any
 
 import numpy as np
 
-from gqteashmd.core.units import BOHR_IN_ANGSTROM
+from gqteashmd.core.units import AU_TIME_IN_FS, BOHR_IN_ANGSTROM, HARTREE_IN_EV
 from gqteashmd.util.fileio import write_text_atomic
 
 OUTPUT_TEXT_FILE = "output.dat"
 TRAJECTORY_XYZ_FILE = "TRAJEC.xyz"
 VELOCITY_XYZ_FILE = "VELOC.xyz"
+STEPS_TEXT_FILE = "steps.dat"
 
 # the column order of output.dat: output.h5's datasets in the order of USER_MANUAL section 6,
 # then the schema-2 (triplet) ones, then any other dataset by name
@@ -198,3 +204,112 @@ def write_text_outputs(output_h5: Path) -> tuple[Path, Path, Path]:
         ),
     )
     return output, trajectory, velocity
+
+
+# ---------------------------------------------------------------------------- steps.dat
+_STEPS_INTRO = (
+    "# gqteashmd steps.dat: one line per accepted (sub)step of this trajectory, written while it"
+    " runs\n"
+    "# energies in eV; drift_eV = E_tot - E_tot(t = 0); min_sv = smallest overlap singular value"
+    " (- at t = 0)\n"
+    "# hop = from->to at a surface hop, frustr = a frustrated hop; rej = rejected attempts before"
+    " this step\n"
+)
+_STEPS_FIXED = (
+    ("step", "{:>7}"),
+    ("time_fs", "{:>10}"),
+    ("active", "{:>6}"),
+    ("E_tot_eV", "{:>14}"),
+    ("E_kin_eV", "{:>10}"),
+    ("drift_eV", "{:>10}"),
+    ("min_sv", "{:>7}"),
+    ("hop", "{:>10}"),
+    ("rej", "{:>4}"),
+)
+_ENERGY = "{:>14}"
+_POPULATION = "{:>10}"
+
+
+def steps_header(labels: Sequence[str]) -> str:
+    """The comment lines of steps.dat; the last one names the columns."""
+    cells = [fmt.format(name) for name, fmt in _STEPS_FIXED]
+    cells += [_ENERGY.format(f"E_{label}_eV") for label in labels]
+    cells += [_POPULATION.format(f"P_{label}") for label in labels]
+    return _STEPS_INTRO + "#" + " ".join(cells)[1:] + "\n"
+
+
+def _active(row: np.void, spin_free: bool) -> int:
+    return int(row["active_mch"] if spin_free else row["active"])
+
+
+def format_steps_line(
+    row: np.void,
+    labels: Sequence[str],
+    *,
+    e_total0: float,
+    spin_free: bool,
+    previous: int | None,
+) -> str:
+    """One steps.log record as a steps.dat line (no newline).
+
+    ``labels`` are the spin-free state labels; with ``spin_free`` (a triplet run) the active state,
+    energies and populations are the log's spin-free (MCH) columns, otherwise the plain ones.
+    ``previous`` is the previous record's active state (in the same labels), for the hop column.
+    """
+    active = _active(row, spin_free)
+    if bool(row["frustrated"]):
+        hop = "frustr"
+    elif int(row["hop_to"]) >= 0 and previous is not None:
+        hop = f"{labels[previous]}->{labels[active]}"
+    else:
+        hop = "-"
+    sv = float(row["min_singular_value"])
+    if spin_free:
+        energies = np.asarray(row["energies_sf"], dtype=float)
+        populations = np.asarray(row["populations_mch"], dtype=float)
+    else:
+        energies = np.asarray(row["energies"], dtype=float)
+        populations = (
+            np.asarray(row["c_real"], dtype=float) ** 2
+            + np.asarray(row["c_imag"], dtype=float) ** 2
+        )
+    e_total = float(row["e_total"])
+    values = (
+        str(int(row["step"])),
+        f"{float(row['time_au']) * AU_TIME_IN_FS:.4f}",
+        labels[active],
+        f"{e_total * HARTREE_IN_EV:.6f}",
+        f"{float(row['e_kinetic']) * HARTREE_IN_EV:.5f}",
+        f"{(e_total - e_total0) * HARTREE_IN_EV:.5f}",
+        f"{sv:.4f}" if np.isfinite(sv) else "-",
+        hop,
+        str(int(row["rejections"])),
+    )
+    cells = [fmt.format(v) for (_, fmt), v in zip(_STEPS_FIXED, values, strict=True)]
+    cells += [_ENERGY.format(f"{e * HARTREE_IN_EV:.6f}") for e in energies]
+    cells += [_POPULATION.format(f"{p:.6f}") for p in populations]
+    return " ".join(cells)
+
+
+def write_steps_dat(
+    path: Path, rows: np.ndarray, labels: Sequence[str], *, spin_free: bool
+) -> None:
+    """Write steps.dat afresh from steps.log records (atomically)."""
+    lines = [steps_header(labels)]
+    previous: int | None = None
+    e_total0 = float(rows[0]["e_total"]) if len(rows) else 0.0
+    for row in rows:
+        lines.append(
+            format_steps_line(
+                row, labels, e_total0=e_total0, spin_free=spin_free, previous=previous
+            )
+            + "\n"
+        )
+        previous = _active(row, spin_free)
+    write_text_atomic(Path(path), "".join(lines))
+
+
+def append_steps_line(path: Path, line: str) -> None:
+    """Add one line to steps.dat; the file is closed again so a reader sees it at once."""
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(line + "\n")

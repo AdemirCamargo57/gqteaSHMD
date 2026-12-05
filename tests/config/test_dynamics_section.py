@@ -47,9 +47,50 @@ def test_defaults(tmp_path, write_input):
     assert d.energy_jump_limit_eV == 0.1
 
 
-def test_tmax_is_required(tmp_path, write_input):
-    with pytest.raises(ConfigError, match="tmax_fs"):
+def test_a_run_length_is_required(tmp_path, write_input):
+    with pytest.raises(ConfigError, match="dynamics needs tmax_fs or n_steps"):
         _load(tmp_path, write_input, TDA + "[dynamics]\ndt_fs = 0.5\n")
+
+
+def test_n_steps_gives_the_run_length(tmp_path, write_input):
+    d = _load(tmp_path, write_input, TDA + "[dynamics]\nn_steps = 20\ndt_fs = 0.25\n").dynamics
+    assert d is not None
+    assert (d.tmax_fs, d.n_steps) == (None, 20)
+    assert (d.total_steps, d.total_time_fs) == (20, 5.0)
+
+
+def test_tmax_fs_gives_the_run_length(tmp_path, write_input):
+    d = _load(tmp_path, write_input, TDA + "[dynamics]\ntmax_fs = 10.0\n").dynamics
+    assert d is not None
+    assert (d.tmax_fs, d.n_steps) == (10.0, None)
+    assert (d.total_steps, d.total_time_fs) == (20, 10.0)
+
+
+def test_tmax_fs_and_n_steps_together_are_refused(tmp_path, write_input):
+    with pytest.raises(ConfigError, match="either dynamics.tmax_fs or dynamics.n_steps, not both"):
+        _load(tmp_path, write_input, TDA + "[dynamics]\ntmax_fs = 10.0\nn_steps = 20\n")
+
+
+@pytest.mark.parametrize("value", ["1", "0", "-5", "20.0", '"20"', "true"])
+def test_invalid_n_steps_are_refused(tmp_path, write_input, value):
+    with pytest.raises(ConfigError, match="n_steps"):
+        _load(tmp_path, write_input, TDA + f"[dynamics]\nn_steps = {value}\n")
+
+
+def test_the_run_length_problems_join_the_other_dynamics_problems(tmp_path, write_input):
+    with pytest.raises(ConfigError) as info:
+        _load(tmp_path, write_input, TDA + '[dynamics]\nhopping = "fssh"\n')
+    assert "dynamics needs tmax_fs or n_steps" in str(info.value)
+    assert "fssh" in str(info.value)
+
+
+def test_the_dump_leaves_out_the_unset_run_length_key(tmp_path, write_input):
+    by_time = _load(tmp_path, write_input, TDA + "[dynamics]\ntmax_fs = 10.0\n").dynamics
+    by_steps = _load(tmp_path, write_input, TDA + "[dynamics]\nn_steps = 20\n").dynamics
+    assert by_time is not None and by_steps is not None
+    assert "n_steps" not in by_time.model_dump(mode="json")
+    assert "tmax_fs" not in by_steps.model_dump(mode="json")
+    assert list(by_time.model_dump(mode="json"))[:2] == ["tmax_fs", "dt_fs"]
 
 
 @pytest.mark.parametrize(

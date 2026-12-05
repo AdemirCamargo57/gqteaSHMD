@@ -77,7 +77,7 @@ def run_settings(section: DynamicsStageSection) -> RunSettings:
     )
     return RunSettings(
         options,
-        tmax_au=section.tmax_fs / AU_TIME_IN_FS,
+        tmax_au=section.total_time_fs / AU_TIME_IN_FS,
         overlap_threshold=section.overlap_threshold,
         max_step_halvings=section.max_step_halvings,
         output_every=section.output_every,
@@ -157,7 +157,8 @@ class DynamicsStage(Stage):
     def fingerprint_inputs(self, ctx: StageContext) -> dict[str, Any]:
         assert ctx.config.dynamics is not None and ctx.config.electronic is not None
         dynamics = ctx.config.dynamics.model_dump(mode="json")
-        dynamics.pop("tmax_fs")  # O16: raising it extends finished trajectories
+        dynamics.pop("tmax_fs", None)  # O16: raising either run-length key extends finished
+        dynamics.pop("n_steps", None)  # trajectories, and the two forms are the same run
         dynamics.pop("max_failed_fraction")  # finalize-only
         if dynamics.get("hop_energy") == "current":
             dynamics.pop("hop_energy")  # hashed only when set: projects made before it stay current
@@ -354,7 +355,8 @@ class DynamicsStage(Stage):
             "schema_version": 1,
             "n_results": len(rows),
             "outcomes": outcomes,
-            "tmax_fs": section.tmax_fs,
+            "tmax_fs": section.total_time_fs,
+            "n_steps": section.total_steps,
             "dt_fs": section.dt_fs,
             "totals": totals,
             "max_drift_eV": max(drifts) if drifts else None,
@@ -374,7 +376,7 @@ def _markdown(summary: Mapping[str, Any]) -> str:
         "# Dynamics summary",
         "",
         f"- trajectories: {summary['n_results']}",
-        f"- tmax: {summary['tmax_fs']} fs, dt: {summary['dt_fs']} fs",
+        f"- tmax: {summary['tmax_fs']} fs ({summary['n_steps']} steps), dt: {summary['dt_fs']} fs",
         "- outcomes: " + ", ".join(f"{k} {v}" for k, v in summary["outcomes"].items()),
         "- totals: "
         + ", ".join(

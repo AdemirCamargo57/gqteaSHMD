@@ -180,6 +180,33 @@ def test_run_settings_converts_units(tmp_path, write_input):
     assert settings.energy_jump_limit_au == pytest.approx(0.1 / HARTREE_IN_EV)
 
 
+def test_n_steps_is_the_same_run_as_the_equal_tmax_fs(tmp_path, write_input):
+    by_time = _context(tmp_path / "t", write_input, dynamics="tmax_fs = 2.0\ndt_fs = 0.25\n")
+    by_steps = _context(tmp_path / "s", write_input, dynamics="n_steps = 8\ndt_fs = 0.25\n")
+    stage = _stage()
+    assert stage.fingerprint_inputs(by_steps) == stage.fingerprint_inputs(by_time)
+    assert run_settings(by_steps.config.dynamics) == run_settings(by_time.config.dynamics)
+    results = _run_all(by_steps, stage)
+    assert [r["t_final_fs"] for r in results.values()] == [pytest.approx(2.0)] * 2
+    assert stage.reopen_tasks(by_steps, results) == []
+    stage.finalize(by_steps, results)
+    summary = json.loads((by_steps.stage_dir / "dynamics_summary.json").read_text())
+    assert (summary["tmax_fs"], summary["n_steps"], summary["dt_fs"]) == (2.0, 8, 0.25)
+    assert "tmax: 2.0 fs (8 steps)" in (by_steps.stage_dir / "dynamics_summary.md").read_text()
+
+
+def test_raising_n_steps_reopens_the_finished_trajectories(tmp_path, write_input):
+    ctx = _context(tmp_path, write_input, dynamics="n_steps = 8\ndt_fs = 0.25\n")
+    stage = _stage()
+    results = _run_all(ctx, stage)
+    longer = ctx.config.dynamics.model_copy(update={"n_steps": 12})
+    ctx2 = StageContext(
+        ctx.config.model_copy(update={"dynamics": longer}), ctx.layout, ctx.stage_dir, ctx.upstream
+    )
+    assert stage.fingerprint_inputs(ctx2) == stage.fingerprint_inputs(ctx)
+    assert stage.reopen_tasks(ctx2, results) == ["traj_00000", "traj_00001"]
+
+
 def test_finalize_reports_rejection_signals_and_resumes(tmp_path, write_input, caplog):
     ctx = _context(tmp_path, write_input)
     stage = _stage()

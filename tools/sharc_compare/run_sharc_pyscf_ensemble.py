@@ -376,7 +376,7 @@ def run_ensemble(
         raise ValueError(f"unknown provider {provider!r}; choose from {sorted(PROVIDERS)}")
     inputs = load_project_inputs(project_dir)
     electronic, dynamics = variant_sections(inputs.config, variant)
-    tmax = dynamics.tmax_fs if tmax_fs is None else tmax_fs
+    tmax = dynamics.total_time_fs if tmax_fs is None else tmax_fs
     settings = sharc_settings(electronic, dynamics, provider=provider)
     base = Path(out_dir) / variant.name
     wanted = None if only is None else set(only)

@@ -608,6 +608,17 @@ def test_reopen_tasks_when_tmax_changes(tmp_path, write_input):
     assert stage.reopen_tasks(ctx, {}) == []
 
 
+def test_reopen_tasks_follows_n_steps(tmp_path, write_input):
+    ctx = _context(tmp_path, write_input, [(FIN, [1, 1, 1, 1, 1], {})])  # tmax 2.0, dt 0.5
+    steps = ctx.config.dynamics.model_copy(update={"tmax_fs": None, "n_steps": 4})
+    ctx4 = StageContext(
+        ctx.config.model_copy(update={"dynamics": steps}), ctx.layout, ctx.stage_dir, ctx.upstream
+    )
+    stage = AnalysisStage()
+    assert stage.reopen_tasks(ctx4, {"analysis": {"n_total": 4}}) == []
+    assert stage.reopen_tasks(ctx4, {"analysis": {"n_total": 6}}) == ["analysis"]
+
+
 def test_an_electronic_discontinuity_is_excluded_and_counted(tmp_path, write_input):
     ctx = _context(
         tmp_path,

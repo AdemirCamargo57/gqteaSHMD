@@ -104,15 +104,16 @@ class AnalysisStage(Stage):
     def reopen_tasks(
         self, ctx: StageContext, results: Mapping[str, Mapping[str, Any]]
     ) -> list[str]:
-        """Redo the analysis when tmax_fs (not hashed upstream) moved the end of the grid.
+        """Redo the analysis when the run length (tmax_fs or n_steps, not hashed upstream) moved
+        the end of the grid.
 
-        Lowering tmax_fs reopens no trajectory, so the analysis would otherwise keep the old
+        Lowering it reopens no trajectory, so the analysis would otherwise keep the old
         horizon (controller ruling P8-3). Reads only the config and the recorded result.
         """
         dyn = ctx.config.dynamics
         if dyn is None or TASK not in results:
             return []
-        n_total = round(dyn.tmax_fs / dyn.dt_fs)
+        n_total = dyn.total_steps
         return [] if results[TASK].get("n_total") == n_total else [TASK]
 
     def plan(self, ctx: StageContext) -> list[TaskSpec]:
@@ -123,7 +124,7 @@ class AnalysisStage(Stage):
         section = ctx.config.analysis
         dyn = ctx.config.dynamics
         assert dyn is not None
-        n_total = round(dyn.tmax_fs / dyn.dt_fs)
+        n_total = dyn.total_steps
         dt_out = dyn.output_every * dyn.dt_fs
         task_dir = Path(task_dir)
         use_censored = section.estimator == "censored"

@@ -118,7 +118,11 @@ def load_project(run: Path) -> dict[str, Any]:
         "e_kinetic": kinetic,
         "dt_fs": float(dyn["dt_fs"]),
         "output_every": int(dyn.get("output_every", 1)),
-        "n_total": round(float(dyn["tmax_fs"]) / float(dyn["dt_fs"])),
+        "n_total": (
+            int(dyn["n_steps"])
+            if dyn.get("n_steps") is not None
+            else round(float(dyn["tmax_fs"]) / float(dyn["dt_fs"]))
+        ),
         "n_states": int(first.populations.shape[1]),
         "seed": int(config["project"]["seed"]),
         "n_bootstrap": int(config.get("analysis", {}).get("n_bootstrap", 1000)),

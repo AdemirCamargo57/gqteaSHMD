@@ -303,7 +303,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     inputs = load_project_inputs(args.project)
     dyn = inputs.config.dynamics
     assert dyn is not None and inputs.config.electronic is not None
-    n_total = round(dyn.tmax_fs / dyn.dt_fs)
+    n_total = dyn.total_steps
     tasks = [s.task_id for s in inputs.starts]
     dyn_dir = find_stage_dir(inputs.project_dir, "dynamics")
     try:

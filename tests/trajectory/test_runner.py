@@ -88,6 +88,64 @@ def test_a_run_writes_the_text_copies_next_to_output_h5(tmp_path):
     assert len((d / "VELOC.xyz").read_text().splitlines()) == len(frames)
 
 
+def _steps_lines(directory):
+    return [x for x in (directory / "steps.dat").read_text().splitlines() if not x.startswith("#")]
+
+
+def test_steps_dat_grows_with_the_log_while_the_run_goes_on(tmp_path, monkeypatch):
+    original = RestartStore.write
+    seen = []
+
+    def watching(self, fill):  # a restart is written after every accepted (sub)step
+        directory = self.directory.parent
+        seen.append((len(_log(directory)), len(_steps_lines(directory))))
+        return original(self, fill)
+
+    monkeypatch.setattr(RestartStore, "write", watching)
+    _, d = _run(tmp_path)
+    assert len(seen) > N and all(n_log == n_dat for n_log, n_dat in seen)
+    rows = _log(d)
+    lines = _steps_lines(d)
+    assert len(lines) == len(rows) == N + 1
+    for row, line in zip(rows, lines, strict=True):
+        f = line.split()
+        assert int(f[0]) == row["step"] and f[2] == f"S{row['active']}"
+        assert float(f[1]) == pytest.approx(row["time_au"] * AU_TIME_IN_FS, abs=1e-4)
+        assert float(f[3]) == pytest.approx(row["e_total"] * HARTREE_IN_EV, abs=1e-5)
+        drift = (row["e_total"] - rows[0]["e_total"]) * HARTREE_IN_EV
+        assert float(f[5]) == pytest.approx(drift, abs=1e-5)
+        populations = row["c_real"] ** 2 + row["c_imag"] ** 2
+        assert [float(x) for x in f[12:15]] == pytest.approx(list(populations), abs=1e-6)
+
+
+@pytest.mark.parametrize("kill", ["in_a_step", "after_the_log_record"])
+def test_steps_dat_after_a_resume_equals_an_uninterrupted_run(tmp_path, monkeypatch, kill):
+    _, reference = _run(tmp_path, name="ref")
+    if kill == "in_a_step":
+        with pytest.raises(SimulatedCrash):
+            _run(tmp_path, name="b", faults={11: "crash"})
+        calls = 10
+    else:  # steps.log and steps.dat hold a record the restart does not
+        original = RestartStore.write
+        count = {"n": 0}
+
+        def flaky(self, fill):
+            count["n"] += 1
+            if count["n"] == 10:
+                raise SimulatedCrash("killed after the log record, before the restart")
+            return original(self, fill)
+
+        monkeypatch.setattr(RestartStore, "write", flaky)
+        with pytest.raises(SimulatedCrash):
+            _run(tmp_path, name="b")
+        monkeypatch.setattr(RestartStore, "write", original)
+        assert len(_steps_lines(tmp_path / "b")) == len(_log(tmp_path / "b")) == 10
+        calls = 10
+    result, d = _run(tmp_path, name="b", calls=calls)
+    assert result["outcome"] == "finished" and result["resumes"]
+    assert (d / "steps.dat").read_text() == (reference / "steps.dat").read_text()
+
+
 def test_the_runner_equals_the_manual_core_loop(tmp_path):
     model = _model()
     adapter = BackendModel(ModelBackend(model), model.masses, coupling="overlap")
@@ -592,6 +650,26 @@ def test_a_spin_orbit_crash_and_resume_is_bit_identical(tmp_path):
         np.testing.assert_array_equal(data_a[name], data_b[name], err_msg=name)
     for key, value in attrs_a.items():
         np.testing.assert_array_equal(value, attrs_b[key], err_msg=key)
+
+
+def test_steps_dat_of_a_spin_orbit_run_shows_the_spin_free_states(tmp_path):
+    pytest.importorskip("h5py")
+    _, d = _soc_run(tmp_path)
+    rows = _soc_log(d)
+    header = (d / "steps.dat").read_text().splitlines()
+    assert "E_T2_eV" in header[-1 - len(rows)] and "P_T1" in header[-1 - len(rows)]
+    lines = _steps_lines(d)
+    assert len(lines) == len(rows)
+    hops = 0
+    for k, (row, line) in enumerate(zip(rows, lines, strict=True)):
+        f = line.split()
+        assert f[2] == SOC_LABELS[int(row["active_mch"])]
+        assert [float(x) for x in f[13:17]] == pytest.approx(list(row["populations_mch"]), abs=1e-6)
+        if row["hop_to"] >= 0:
+            hops += 1
+            previous = SOC_LABELS[int(rows["active_mch"][k - 1])]
+            assert f[7] == f"{previous}->{f[2]}"
+    assert hops > 0
 
 
 def test_stop_after_s0_follows_the_active_spin_free_state(tmp_path):
