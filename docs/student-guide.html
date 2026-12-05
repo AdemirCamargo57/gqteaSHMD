@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gqteashmd: a usage guide for students</title>
-<meta name="description" content="How students use gqteashmd 0.3.0: what its results can be trusted for, how to install it, run a project, choose the method, run the dynamics, read the results and check a lifetime before reporting it.">
+<meta name="description" content="How students use gqteashmd 0.4.0: what its results can be trusted for, how to install it, run a project, choose the method, run the dynamics, read the results and check a lifetime before reporting it.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,8 +34,8 @@
   <div class="wrap">
 
     <h1>gqteashmd: a usage guide for students</h1>
-    <p class="guide-byline">For release 0.3.0 · 2 December 2026 · gQTEA, State University of Goiás</p>
-    <p class="guide-lead">Use gqteashmd 0.3.0 freely for optimizations, frequencies, initial conditions and absorption spectra. Treat singlet dynamics as supervised exploratory work. Keep triplet and intersystem-crossing results out of theses and papers for now.</p>
+    <p class="guide-byline">For release 0.4.0 · 5 December 2026 · gQTEA, State University of Goiás</p>
+    <p class="guide-lead">Use gqteashmd 0.4.0 freely for optimizations, frequencies, initial conditions and absorption spectra. Treat singlet dynamics as supervised exploratory work. Keep triplet and intersystem-crossing results out of theses and papers for now.</p>
 
     <section id="use">
       <h2>What you may use it for</h2>
@@ -60,17 +60,17 @@
 
     <section id="install">
       <h2>Install</h2>
-      <p>Install the release 0.3.0 wheel into a fresh conda environment built from its lock file; it runs on Linux only.</p>
+      <p>Install the release 0.4.0 wheel into a fresh conda environment built from its lock file; it runs on Linux only.</p>
       <ol>
         <li>On Windows, install WSL2 with Oracle Linux 9 and work inside it. Native Windows is not supported.</li>
         <li>Install Miniforge (conda-forge) in Linux.</li>
-        <li>Download <code>environment.lock.txt</code> and <code>gqteashmd-0.3.0-py3-none-any.whl</code> from the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/tag/v0.3.0">v0.3.0 release</a>.</li>
+        <li>Download <code>environment.lock.txt</code> and <code>gqteashmd-0.4.0-py3-none-any.whl</code> from the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/tag/v0.4.0">v0.4.0 release</a>.</li>
         <li>Create the environment and install the wheel:</li>
       </ol>
-<pre><code>conda create -n gqteashmd-0.3.0 --file environment.lock.txt
-conda activate gqteashmd-0.3.0
-pip install --no-deps gqteashmd-0.3.0-py3-none-any.whl
-gqteashmd --version     # gqteashmd 0.3.0 (commit ...)</code></pre>
+<pre><code>conda create -n gqteashmd-0.4.0 --file environment.lock.txt
+conda activate gqteashmd-0.4.0
+pip install --no-deps gqteashmd-0.4.0-py3-none-any.whl
+gqteashmd --version     # gqteashmd 0.4.0 (commit ...)</code></pre>
       <p>Keep every project on a local Linux disk, for example <code>~/gqteashmd-runs/</code>. Never use a OneDrive folder or a Windows drive (<code>/mnt/c</code>): <code>gqteashmd run</code> refuses them, because file locks and many small files fail there. Details are in the <a href="manual.html#22-install-a-release">user manual, §2.2</a>.</p>
     </section>
 
@@ -118,11 +118,11 @@ gqteashmd --version     # gqteashmd 0.3.0 (commit ...)</code></pre>
         <li><strong>Pilot.</strong> In its own project directory, run 5–10 trajectories of 20–50 fs. Read <code>06_dynamics/dynamics_summary.md</code>: if most trajectories end early, fix the method before spending days on the ensemble.</li>
         <li><strong>Ensemble size.</strong> Set <code>[selection] n_trajectories = 100</code> (never below 50: below 50 the analysis warns that its intervals are unreliable). Set <code>[selection] states</code> to the state you excite, for example <code>["S1"]</code>.</li>
         <li><strong>Enough samples.</strong> <code>n_samples</code> × number of candidate states × 0.1–0.3 (the acceptance) must reach <code>n_trajectories</code>, or the selection stops. For 100 trajectories from one state, start with about 500 samples.</li>
-        <li><strong>Uncomment <code>[dynamics]</code></strong> and set <code>tmax_fs</code> (a multiple of <code>dt_fs</code>). Keep <code>dt_fs = 0.5</code>, <code>energy_jump_limit_eV = 0.1</code>, <code>energy_drift_limit_eV = 0.5</code> and <code>hop_energy = "current"</code> unless your supervisor decides otherwise.</li>
+        <li><strong>Uncomment <code>[dynamics]</code></strong> and set the length of each trajectory, either <code>tmax_fs</code> (a multiple of <code>dt_fs</code>) or <code>n_steps</code> (the number of steps of <code>dt_fs</code>), not both. Keep <code>dt_fs = 0.5</code>, <code>energy_jump_limit_eV = 0.1</code>, <code>energy_drift_limit_eV = 0.5</code> and <code>hop_energy = "current"</code> unless your supervisor decides otherwise.</li>
         <li><strong>Use the cores.</strong> Run trajectories in parallel: on 16 cores, for example, <code>max_parallel_tasks = 8</code> and <code>threads_per_task = 2</code>, with <code>memory_mb_per_task</code> × 8 within <code>total_memory_mb</code>.</li>
       </ol>
       <p><strong>Cost.</strong> Ethylene SA3-CASSCF(2,2)/6-31G* takes about 3 s per step; 100 trajectories of 100 fs took about 2 hours on a 16-core workstation. Larger active spaces and basis sets cost much more, so time one step with <code>single-point</code> first.</p>
-      <p><strong>Longer runs.</strong> To extend finished trajectories, raise <code>tmax_fs</code> and run the same command; only the extension is computed, and the analysis is redone.</p>
+      <p><strong>Longer runs.</strong> To extend finished trajectories, raise <code>tmax_fs</code> (or <code>n_steps</code>) and run the same command; only the extension is computed, and the analysis is redone.</p>
     </section>
 
     <section id="results">
@@ -138,6 +138,8 @@ gqteashmd --version     # gqteashmd 0.3.0 (commit ...)</code></pre>
             <tr><td><code>04_excitations/spectrum.csv</code>, <code>excitations.json</code></td><td>Band position and failed samples; compare the band with experiment</td></tr>
             <tr><td><code>05_selection/selection_report.md</code></td><td>Trajectories per state; a weight-outlier warning means set <code>energy_window_eV</code></td></tr>
             <tr><td><code>06_dynamics/dynamics_summary.md</code></td><td>Outcomes: how many <code>finished</code>, and how many ended early (<code>overlap_failure</code>, <code>electronic_discontinuity</code>, <code>energy_drift</code>, <code>electronic_failure</code>) and when; <code>max_drift_eV</code></td></tr>
+            <tr><td><code>06_dynamics/tasks/traj_*/steps.dat</code></td><td>While a trajectory runs, one line per step (follow it with <code>tail -f</code>): the active state, the energy drift, hops and rejections</td></tr>
+            <tr><td><code>06_dynamics/tasks/traj_*/output.dat</code>, <code>TRAJEC.xyz</code></td><td>A finished trajectory as a table, for your plots, and its geometries as a movie for VMD</td></tr>
             <tr><td><code>07_analysis/report.md</code></td><td>The warnings at the top; <code>n_complete</code> and <code>n_censored</code>; the fitted lifetime <code>tau</code> and delay <code>t0</code> with their 95 % intervals</td></tr>
             <tr><td><code>07_analysis/analysis.json</code></td><td><code>tau_range_fs</code> (the lifetime under the three ways of treating lost trajectories); <code>small_ensemble</code>; <code>energy.flagged</code></td></tr>
             <tr><td><code>07_analysis/populations.csv</code></td><td>The population curves with intervals, for your plots</td></tr>

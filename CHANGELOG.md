@@ -3,7 +3,27 @@
 All notable changes to gqteashmd. Versions follow SemVer 0.x; the program is
 Linux only.
 
-## Unreleased
+## 0.4.0 - 2026-12-05
+
+A release that makes the dynamics easier to follow and to read. It adds files and one input
+key; it changes no result. Projects made with 0.3.0 stay valid and nothing needs to be
+recomputed.
+
+### In short
+- **Follow a trajectory while it runs:** every trajectory now has a readable `steps.dat`, one
+  line per step.
+- **Read a finished trajectory without Python:** `output.dat` (a table), `TRAJEC.xyz` and
+  `VELOC.xyz` are written next to `output.h5`; `gqteashmd export-text` writes them for
+  projects finished with an older version.
+- **Give the run length in steps:** `[dynamics] n_steps = 200` instead of
+  `tmax_fs = 100.0` (with `dt_fs = 0.5`), if you prefer.
+- **A test input on the website** to check an installation in about 10 s.
+
+### Upgrade notes
+- Nothing to recompute: the stage versions and fingerprints are those of 0.3.0, so a project
+  made with 0.3.0 is up to date under 0.4.0. Its trajectories have no text copies; run
+  `gqteashmd export-text PROJECT_DIRECTORY` to write them.
+- An input with `n_steps` needs 0.4.0; 0.3.0 refuses it as an unknown key.
 
 ### Added
 - **Text copies of every trajectory.** Next to each `output.h5` the `dynamics` stage now also
@@ -33,6 +53,7 @@ Linux only.
   and shows the input. It runs water at CIS/STO-3G through all eight stages in about 10 s on
   4 cores, to check an installation; it is not a physical result. The student guide and the
   manual's quick start (§3) point to it.
+- The student guide covers `n_steps`, `steps.dat` and the text copies.
 
 ### Tests and CI
 - The slow tests run in CI as three parallel jobs, each under GitHub's 6 h limit (one job took
