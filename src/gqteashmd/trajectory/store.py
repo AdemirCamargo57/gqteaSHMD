@@ -5,8 +5,11 @@ the restart's meta.json stores how many records belong to it, so a resume trunca
 written after the last restart (and any record cut by a kill). restart/: generations gen_<n>,
 each written into a temporary directory and renamed; the small file `current` (written
 atomically) names the newest complete one; older ones are deleted only after `current` points
-to the new one, so a kill at any instant leaves one complete generation. output.h5 is built from
-the log when a trajectory ends (h5py imported inside the function).
+to the new one, so a kill at any instant leaves one complete generation. Every file and
+directory of a generation is synced to the disk before its rename, and the restart directory
+after the rename and after `current`, so a power loss cannot leave `current` naming a generation
+that never reached the disk (each log record is synced when appended, a truncation too).
+output.h5 is built from the log when a trajectory ends (h5py imported inside the function).
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from typing import Any
 import numpy as np
 
 from gqteashmd.core.units import AU_TIME_IN_FS
-from gqteashmd.util.fileio import write_text_atomic
+from gqteashmd.util.fileio import fsync_path, write_text_atomic
 
 _GENERATION = re.compile(r"gen_(\d{8})")
 
@@ -114,6 +117,7 @@ class StepLog:
         with open(self.path, "ab"):
             pass
         os.truncate(self.path, n_records * self.dtype.itemsize)
+        fsync_path(self.path)
 
     def read(self) -> np.ndarray:
         n = len(self)
@@ -139,7 +143,9 @@ class RestartStore:
         return path
 
     def write(self, fill: Callable[[Path], None]) -> Path:
-        self.directory.mkdir(parents=True, exist_ok=True)
+        if not self.directory.is_dir():
+            self.directory.mkdir(parents=True, exist_ok=True)
+            fsync_path(self.directory.parent)
         current = self.current()
         number = 0 if current is None else int(current.name[4:]) + 1
         name = f"gen_{number:08d}"
@@ -147,10 +153,13 @@ class RestartStore:
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.mkdir()
         fill(tmp)
+        _sync_tree(tmp)
         final = self.directory / name
         shutil.rmtree(final, ignore_errors=True)  # renamed by a run killed before `current`
         os.replace(tmp, final)
+        fsync_path(self.directory)
         write_text_atomic(self.directory / self.CURRENT, name + "\n")
+        fsync_path(self.directory)
         for old in self.directory.glob("gen_*"):
             if old.name != name:
                 shutil.rmtree(old, ignore_errors=True)
@@ -159,6 +168,16 @@ class RestartStore:
     def clean_temporary(self) -> None:
         for tmp in self.directory.glob(".gen_*.tmp"):
             shutil.rmtree(tmp, ignore_errors=True)
+        for tmp in self.directory.glob(f".{self.CURRENT}.*.tmp"):  # a kill inside `current`
+            tmp.unlink(missing_ok=True)
+
+
+def _sync_tree(directory: Path) -> None:
+    """fsync every file and directory below `directory`, then `directory` itself."""
+    for item in sorted(directory.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        if item.is_file() or item.is_dir():
+            fsync_path(item)
+    fsync_path(directory)
 
 
 def _kept(rows: np.ndarray, output_every: int, *, spin_free: bool = False) -> np.ndarray:

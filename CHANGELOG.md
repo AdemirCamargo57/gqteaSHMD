@@ -18,6 +18,17 @@ Linux only.
   present. The new columns therefore appear in projects that finished before this change;
   nothing has to be recomputed.
 
+### Fixed
+- **Restarts survive a power loss.** The restart files of each trajectory, and the folder
+  entries that point to them, are now flushed to the disk before the newest restart is
+  named. Before, a power loss or a crash of the operating system could leave the newest
+  restart incomplete (a killed process could not).
+- **A damaged restart no longer cuts the step log.** A `meta.json` with a missing key used to
+  be read with a default value; a missing `log_records` would have emptied `steps.log` on
+  the resume. Such a file is now refused as a damaged restart (`--rerun-from dynamics`).
+- Temporary files left by a killed write (`.output.h5.<pid>.tmp`, `.current.<pid>.tmp`, ...)
+  are removed when the trajectory runs again.
+
 ### Upgrade notes
 - Nothing to recompute: `output.h5`, `steps.log`, the stage versions and the fingerprints are
   unchanged. Run `gqteashmd export-text PROJECT_DIRECTORY` to add the new columns to the

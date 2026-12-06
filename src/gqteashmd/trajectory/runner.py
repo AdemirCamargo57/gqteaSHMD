@@ -42,7 +42,7 @@ from gqteashmd.trajectory.text_output import (
     write_steps_dat,
     write_text_outputs,
 )
-from gqteashmd.util.fileio import read_json, write_json_atomic
+from gqteashmd.util.fileio import ATOMIC_TEMPORARY, read_json, write_json_atomic
 
 log = logging.getLogger("gqteashmd.trajectory.runner")
 
@@ -143,7 +143,16 @@ class Progress:
 
     @classmethod
     def from_json(cls, data: Mapping[str, Any]) -> Progress:
+        """Every field must be present: a default (log_records = 0) would silently cut the log."""
         values = dict(data)
+        names = {f.name for f in dataclasses.fields(cls)}
+        missing, unknown = sorted(names - values.keys()), sorted(values.keys() - names)
+        if missing or unknown:
+            raise ValueError(
+                "meta.json does not match the restart format"
+                + (f"; missing: {', '.join(missing)}" if missing else "")
+                + (f"; unknown: {', '.join(unknown)}" if unknown else "")
+            )
         if values.get("max_drift_au") is None:
             values["max_drift_au"] = math.inf
         return cls(**values)
@@ -181,6 +190,9 @@ class TrajectoryRunner:
         started = time.perf_counter()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.restarts.clean_temporary()
+        for tmp in self.directory.iterdir():  # atomic writes cut by a kill (output.h5, ...)
+            if ATOMIC_TEMPORARY.fullmatch(tmp.name) and tmp.is_file():
+                tmp.unlink(missing_ok=True)
         resumed = self._resume()
         state: TrajectoryState | None
         if resumed is None:

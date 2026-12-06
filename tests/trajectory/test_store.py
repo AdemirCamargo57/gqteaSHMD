@@ -1,5 +1,6 @@
 """Files of one trajectory (spec section 6)."""
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -92,6 +93,70 @@ def test_a_kill_inside_a_generation_keeps_the_previous_one(tmp_path):
     (store.directory / "gen_00000001").mkdir()  # renamed, but `current` was never updated
     again = store.write(lambda d: (d / "a.txt").write_text("3"))
     assert again.name == "gen_00000001" and (again / "a.txt").read_text() == "3"
+
+
+def _record_syncs(monkeypatch):
+    """Record every os.fsync (as the synced path) and os.replace, in order."""
+    events = []
+    real_fsync, real_replace = os.fsync, os.replace
+
+    def fsync(fd):
+        events.append(("fsync", Path(os.readlink(f"/proc/self/fd/{fd}"))))
+        real_fsync(fd)
+
+    def replace(src, dst):
+        events.append(("replace", Path(src).resolve(), Path(dst).resolve()))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    monkeypatch.setattr(os, "replace", replace)
+    return events
+
+
+def test_a_generation_is_on_disk_before_current_names_it(tmp_path, monkeypatch):
+    """A power loss must not leave `current` naming a generation whose files or directory
+    entries never reached the disk: every file and directory of the generation is synced before
+    its rename, the restart directory after the rename and again after `current` is written."""
+    store = RestartStore(tmp_path / "restart")
+    store.write(lambda d: (d / "a.txt").write_text("0"))
+    events = _record_syncs(monkeypatch)
+
+    def fill(directory):
+        (directory / "a.txt").write_text("1")
+        (directory / "sub").mkdir()
+        (directory / "sub" / "b.txt").write_text("2")
+
+    final = store.write(fill).resolve()
+    restart = store.directory.resolve()
+    tmp = restart / f".{final.name}.tmp"
+    rename = events.index(("replace", tmp, final))
+    marker = next(
+        i for i, e in enumerate(events) if e[0] == "replace" and e[2] == restart / "current"
+    )
+    before = {e[1] for e in events[:rename] if e[0] == "fsync"}
+    assert {tmp / "a.txt", tmp / "sub" / "b.txt", tmp / "sub", tmp} <= before
+    assert ("fsync", restart) in events[rename + 1 : marker]
+    assert ("fsync", restart) in events[marker + 1 :]
+
+
+def test_clean_temporary_removes_a_cut_current_marker(tmp_path):
+    store = RestartStore(tmp_path / "restart")
+    store.write(lambda d: (d / "a.txt").write_text("1"))
+    (store.directory / ".current.4242.tmp").write_text("gen_000")  # a kill inside the write
+    store.clean_temporary()
+    assert not list(store.directory.glob(".current.*.tmp"))
+    assert store.current().name == "gen_00000000"
+
+
+def test_a_truncated_log_is_synced(tmp_path, monkeypatch):
+    dtype = log_dtype(2, 6)
+    log = StepLog(tmp_path / "steps.log", 2, 6)
+    for k in range(3):
+        log.append(_row(dtype, k))
+    events = _record_syncs(monkeypatch)
+    log.truncate(1)
+    assert len(log) == 1
+    assert events == [("fsync", (tmp_path / "steps.log").resolve())]
 
 
 def test_a_bad_current_marker_is_an_error(tmp_path):
