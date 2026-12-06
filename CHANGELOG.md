@@ -3,7 +3,21 @@
 All notable changes to gqteashmd. Versions follow SemVer 0.x; the program is
 Linux only.
 
-## Unreleased
+## 0.5.0 - 2026-12-06
+
+A release that adds a geometry analysis and makes the restarts sturdier. It adds one optional
+input table, a stage and files; it changes no existing result. Projects made with 0.4.0 stay
+valid and nothing needs to be recomputed.
+
+### In short
+- **See how the molecule moves:** list bonds, angles, torsions and pyramidalisation angles in
+  a new `[geometry]` table, and the new `geometry` stage gives their values over time, at
+  every hop and per active state, as tables you can plot. Add it to a finished project: only
+  the new stage runs, in seconds.
+- **Plot the surface each trajectory is on:** `output.dat` and `steps.dat` end with the active
+  state and its energy.
+- **Restarts survive a power cut:** the restart files reach the disk before they are used,
+  and a damaged restart can no longer empty a trajectory's step log.
 
 ### Added
 - **The active state as plottable columns.** `output.dat` ends with two new columns:

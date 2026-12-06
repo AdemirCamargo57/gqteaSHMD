@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gqteashmd: a usage guide for students</title>
-<meta name="description" content="How students use gqteashmd 0.4.0: what its results can be trusted for, how to install it, run a project, choose the method, run the dynamics, read the results and check a lifetime before reporting it.">
+<meta name="description" content="How students use gqteashmd 0.5.0: what its results can be trusted for, how to install it, run a project, choose the method, run the dynamics, read the results and check a lifetime before reporting it.">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,8 +34,8 @@
   <div class="wrap">
 
     <h1>gqteashmd: a usage guide for students</h1>
-    <p class="guide-byline">For release 0.4.0 · 5 December 2026 · gQTEA, State University of Goiás</p>
-    <p class="guide-lead">Use gqteashmd 0.4.0 freely for optimizations, frequencies, initial conditions and absorption spectra. Treat singlet dynamics as supervised exploratory work. Keep triplet and intersystem-crossing results out of theses and papers for now.</p>
+    <p class="guide-byline">For release 0.5.0 · 6 December 2026 · gQTEA, State University of Goiás</p>
+    <p class="guide-lead">Use gqteashmd 0.5.0 freely for optimizations, frequencies, initial conditions and absorption spectra. Treat singlet dynamics as supervised exploratory work. Keep triplet and intersystem-crossing results out of theses and papers for now.</p>
 
     <section id="use">
       <h2>What you may use it for</h2>
@@ -51,7 +51,7 @@
             <tr><td><code>excitations</code>, <code>selection</code></td><td>Excitation energies, oscillator strengths, absorption spectrum, initial states</td><td>Yes</td><td>Energies within 1e-7 Eh of SHARC's PySCF interface</td></tr>
             <tr><td><code>single-point</code></td><td>Energies, gradients, couplings, spin–orbit couplings at one geometry</td><td>Yes</td><td>Checked against SHARC, ORCA and finite differences</td></tr>
             <tr><td><code>model-dynamics</code></td><td>Surface hopping on Tully and LVC models</td><td>Yes, for teaching</td><td>Agrees with exact quantum results</td></tr>
-            <tr><td><code>dynamics</code> + <code>analysis</code>, singlets</td><td>Populations, hop statistics, a lifetime</td><td>Only with your supervisor's check</td><td>About one third of trajectories can be lost after a hop; the lifetime depends on how they are treated (80 or 62 fs on the same ethylene ensemble)</td></tr>
+            <tr><td><code>dynamics</code> + <code>analysis</code>, singlets</td><td>Populations, hop statistics, a lifetime; with <code>geometry</code>, bond lengths, angles and torsions over time and at the hops</td><td>Only with your supervisor's check</td><td>About one third of trajectories can be lost after a hop; the lifetime depends on how they are treated (80 or 62 fs on the same ethylene ensemble)</td></tr>
             <tr><td><code>dynamics</code> with triplets and spin–orbit coupling</td><td>Intersystem crossing</td><td>No, not yet</td><td>New in 0.2.0; the SA-CASSCF hopping path is not compared with SHARC; no ensemble has been run</td></tr>
           </tbody>
         </table>
@@ -60,17 +60,17 @@
 
     <section id="install">
       <h2>Install</h2>
-      <p>Install the release 0.4.0 wheel into a fresh conda environment built from its lock file; it runs on Linux only.</p>
+      <p>Install the release 0.5.0 wheel into a fresh conda environment built from its lock file; it runs on Linux only.</p>
       <ol>
         <li>On Windows, install WSL2 with Oracle Linux 9 and work inside it. Native Windows is not supported.</li>
         <li>Install Miniforge (conda-forge) in Linux.</li>
-        <li>Download <code>environment.lock.txt</code> and <code>gqteashmd-0.4.0-py3-none-any.whl</code> from the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/tag/v0.4.0">v0.4.0 release</a>.</li>
+        <li>Download <code>environment.lock.txt</code> and <code>gqteashmd-0.5.0-py3-none-any.whl</code> from the <a href="https://github.com/AdemirCamargo57/gqteaSHMD/releases/tag/v0.5.0">v0.5.0 release</a>.</li>
         <li>Create the environment and install the wheel:</li>
       </ol>
-<pre><code>conda create -n gqteashmd-0.4.0 --file environment.lock.txt
-conda activate gqteashmd-0.4.0
-pip install --no-deps gqteashmd-0.4.0-py3-none-any.whl
-gqteashmd --version     # gqteashmd 0.4.0 (commit ...)</code></pre>
+<pre><code>conda create -n gqteashmd-0.5.0 --file environment.lock.txt
+conda activate gqteashmd-0.5.0
+pip install --no-deps gqteashmd-0.5.0-py3-none-any.whl
+gqteashmd --version     # gqteashmd 0.5.0 (commit ...)</code></pre>
       <p>Keep every project on a local Linux disk, for example <code>~/gqteashmd-runs/</code>. Never use a OneDrive folder or a Windows drive (<code>/mnt/c</code>): <code>gqteashmd run</code> refuses them, because file locks and many small files fail there. Details are in the <a href="manual.html#22-install-a-release">user manual, §2.2</a>.</p>
     </section>
 
@@ -123,6 +123,7 @@ gqteashmd --version     # gqteashmd 0.4.0 (commit ...)</code></pre>
       </ol>
       <p><strong>Cost.</strong> Ethylene SA3-CASSCF(2,2)/6-31G* takes about 3 s per step; 100 trajectories of 100 fs took about 2 hours on a 16-core workstation. Larger active spaces and basis sets cost much more, so time one step with <code>single-point</code> first.</p>
       <p><strong>Longer runs.</strong> To extend finished trajectories, raise <code>tmax_fs</code> (or <code>n_steps</code>) and run the same command; only the extension is computed, and the analysis is redone.</p>
+      <p><strong>Geometries.</strong> To follow bonds, angles, torsions and pyramidalisation, add a <code>[geometry]</code> table that names them by atom numbers, for example <code>bond.CC = [1, 2]</code> and <code>dihedral.twist = [3, 1, 2, 5]</code> (<a href="manual.html#the-geometry-section">manual §4.2</a>). Added to a finished project, it runs only the new <code>geometry</code> stage, in seconds. Averages of torsions and pyramidalisation use the absolute value, so a +90° and a −90° twist both count as 90°.</p>
     </section>
 
     <section id="results">
@@ -143,6 +144,7 @@ gqteashmd --version     # gqteashmd 0.4.0 (commit ...)</code></pre>
             <tr><td><code>07_analysis/report.md</code></td><td>The warnings at the top; <code>n_complete</code> and <code>n_censored</code>; the fitted lifetime <code>tau</code> and delay <code>t0</code> with their 95 % intervals</td></tr>
             <tr><td><code>07_analysis/analysis.json</code></td><td><code>tau_range_fs</code> (the lifetime under the three ways of treating lost trajectories); <code>small_ensemble</code>; <code>energy.flagged</code></td></tr>
             <tr><td><code>07_analysis/populations.csv</code></td><td>The population curves with intervals, for your plots</td></tr>
+            <tr><td><code>08_geometry/report.md</code>, <code>geometry_hops.dat</code>, <code>geometry_mean.dat</code></td><td>With a <code>[geometry]</code> table: the coordinates at the hops (for example the twist at S1→S0), their mean over time, and per active state; the <code>.dat</code> tables plot in gnuplot or load with <code>numpy.loadtxt</code></td></tr>
             <tr><td><code>logs/gqteashmd.log</code>, <code>tasks/*/worker.log</code></td><td>The error message when something failed</td></tr>
           </tbody>
         </table>
