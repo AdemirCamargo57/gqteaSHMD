@@ -123,3 +123,10 @@ def canned_analysis(config: ShmdConfig) -> list[Stage]:
     from gqteashmd.stages.analysis import AnalysisStage
 
     return [*canned_dynamics(config), AnalysisStage()]
+
+
+def canned_geometry(config: ShmdConfig) -> list[Stage]:
+    """`canned_analysis` followed by the real `geometry` stage (stage index 5)."""
+    from gqteashmd.stages.geometry_analysis import GeometryStage
+
+    return [*canned_analysis(config), GeometryStage()]
