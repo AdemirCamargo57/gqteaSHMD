@@ -134,6 +134,9 @@ def test_the_files_and_their_columns(tmp_path, write_input):
         ("traj_00001", "S1", "S0", "overlap_failure"),
     ]
     assert float(hops[0][1]) == 1.5 and float(hops[1][1]) == 1.0
+    # the coordinates are those of the hop record: the stretch is 0.3 at k == 3 and 0.4 at k == 2
+    assert float(hops[0][5]) == pytest.approx(OH + 0.3, abs=1e-9)
+    assert float(hops[1][5]) == pytest.approx(OH + 0.4, abs=1e-9)
     mean = _rows(d / "geometry_mean.dat")
     assert [int(r[1]) for r in mean] == [2, 2, 2, 1, 1]
     summary = json.loads((d / "geometry.json").read_text())
@@ -177,8 +180,10 @@ def test_a_trajectory_without_output_is_skipped(tmp_path, write_input):
 
 def test_no_trajectory_with_records_stops_the_stage(tmp_path, write_input):
     ctx = _context(tmp_path, write_input, [None, ("electronic_failure", [])])
-    with pytest.raises(StageFailedError, match="no selected trajectory has records"):
+    with pytest.raises(StageFailedError, match="no selected trajectory has records") as caught:
         _run(ctx)
+    message = str(caught.value)
+    assert "traj_00000 (no output.h5)" in message and "traj_00001 (no records)" in message
     summary = json.loads((ctx.stage_dir / "geometry.json").read_text())
     assert summary["stage_failed"] is True
     assert [s["reason"] for s in summary["skipped"]] == ["no output.h5", "no records"]

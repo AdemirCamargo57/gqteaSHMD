@@ -166,8 +166,9 @@ class GeometryStage(Stage):
             for name in TABLES:
                 (task_dir / name).unlink(missing_ok=True)
             summary["stage_failed"] = True
+            names = ", ".join(f"{s['task']} ({s['reason']})" for s in skipped)
             summary["error"] = (
-                f"no selected trajectory has records ({len(skipped)} skipped, see 'skipped')"
+                f"no selected trajectory has records ({len(skipped)} skipped: {names})"
             )
             write_json_atomic(task_dir / "geometry.json", json_safe(summary))
             write_text_atomic(task_dir / "report.md", geometry.geometry_markdown(summary, None))

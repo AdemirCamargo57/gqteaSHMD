@@ -19,6 +19,12 @@ from gqteashmd.trajectory.store import read_output_h5
 LVC = Path(__file__).resolve().parents[1] / "data" / "lvc" / "lvc_singlets.template"
 CANNED = "gqteashmd.testing.pipelines:canned_geometry"
 FAST = "poll_interval_s = 0.05\nstop_grace_period_s = 2.0"
+LVC_SOC = Path(__file__).resolve().parents[1] / "data" / "lvc" / "lvc_soc.template"
+ELECTRONIC_SOC = (
+    '[electronic]\nmethod = "tda"\nbasis = "sto-3g"\nfunctional = "hf"\nsinglets = 2\n'
+    "triplets = 2\n"
+)
+SOC_LABELS = ["S0", "S1", "T1", "T2"]
 ELECTRONIC = '[electronic]\nmethod = "tda"\nbasis = "sto-3g"\nfunctional = "hf"\nsinglets = 3\n'
 GEOMETRY = "[geometry]\nbond.OH1 = [1, 2]\nangle.HOH = [2, 1, 3]\n"
 
@@ -86,6 +92,41 @@ def test_pause_after_analysis_pauses_before_the_geometry(tmp_path, write_input):
     assert not (_geo(tmp_path) / "geometry.json").exists()
     assert _main(path) == 0
     assert (_geo(tmp_path) / "geometry.json").exists()
+
+
+def test_the_spin_orbit_pipeline_uses_spin_free_labels_and_keeps_every_hop(
+    tmp_path, write_input, monkeypatch
+):
+    # canned SOC model (schema 2): 2 singlets + 2 triplets, four trajectories from S1, default seed
+    monkeypatch.setenv(canned_lvc.LVC_TEMPLATE_ENV, str(LVC_SOC))
+    monkeypatch.setenv(canned_lvc.LVC_SOC_ENV, "1")
+    path = write_input(
+        tmp_path,
+        execution=FAST,
+        extra=ELECTRONIC_SOC
+        + '[dynamics]\ntmax_fs = 20.0\ndt_fs = 0.25\ngradient_transformation = "none"\n'
+        + GEOMETRY,
+    )
+    assert _main(path) == 0
+    files = sorted((tmp_path / "run" / "03_dynamics").glob("tasks/traj_*/output.h5"))
+    trajs = [read_output_h5(p) for p in files]
+    assert len(trajs) == 4 and all(list(t.labels) == SOC_LABELS for t in trajs)
+    rows = _rows(_geo(tmp_path) / "geometry.dat")
+    assert len(rows) == sum(t.n_records for t in trajs)
+    expected = [
+        (f"traj_{k:05d}", SOC_LABELS[int(a)]) for k, t in enumerate(trajs) for a in t["active"]
+    ]
+    assert [(r[0], r[2]) for r in rows] == expected
+    hops = _rows(_geo(tmp_path) / "geometry_hops.dat")
+    expected_hops = [
+        (f"traj_{k:05d}", SOC_LABELS[int(f)], SOC_LABELS[int(to)])
+        for k, t in enumerate(trajs)
+        for f, to in zip(t["hop_from"], t["hop_to"], strict=True)
+        if to >= 0
+    ]
+    assert expected_hops, "the canned SOC run has no hop"
+    assert [(r[0], r[2], r[3]) for r in hops] == expected_hops
+    assert any(f == to for _, f, to in expected_hops), "no same-state diagonal hop in this run"
 
 
 @pytest.mark.slow
