@@ -3,6 +3,26 @@
 All notable changes to gqteashmd. Versions follow SemVer 0.x; the program is
 Linux only.
 
+## Unreleased
+
+### Added
+- **The active state as plottable columns.** `output.dat` ends with two new columns:
+  - `active_state`: the active state as a floating-point number (2.0 for S2);
+  - `e_active` [Eh]: the energy of the active state, which equals `e_total - e_kinetic`.
+
+  `steps.dat` ends with the same two, `state` and `E_act_eV`. Plot the active-state energy
+  over the state energies to see which surface each trajectory is on. With triplets, the
+  number is the active spin-free state and the energy is that of the active diagonal state.
+  These are new last columns, so no existing column number changes.
+- **`gqteashmd export-text` also rebuilds `steps.dat`** from `steps.log`, where one is
+  present. The new columns therefore appear in projects that finished before this change;
+  nothing has to be recomputed.
+
+### Upgrade notes
+- Nothing to recompute: `output.h5`, `steps.log`, the stage versions and the fingerprints are
+  unchanged. Run `gqteashmd export-text PROJECT_DIRECTORY` to add the new columns to the
+  text files of an existing project.
+
 ## 0.4.0 - 2026-12-05
 
 A release that makes the dynamics easier to follow and to read. It adds files and one input

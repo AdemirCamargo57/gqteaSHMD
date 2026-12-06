@@ -270,8 +270,11 @@ def _cmd_stop(args: argparse.Namespace) -> int:
 
 
 def _cmd_export_text(args: argparse.Namespace) -> int:
-    """Write output.dat, TRAJEC.xyz and VELOC.xyz next to every output.h5 of a project."""
-    from gqteashmd.trajectory.text_output import write_text_outputs
+    """Write output.dat, TRAJEC.xyz and VELOC.xyz next to every output.h5 of a project.
+
+    Where a steps.log lies next to output.h5, steps.dat is rebuilt from it too.
+    """
+    from gqteashmd.trajectory.text_output import rewrite_steps_dat, write_text_outputs
 
     path = Path(args.path)
     if not path.exists():
@@ -290,7 +293,10 @@ def _cmd_export_text(args: argparse.Namespace) -> int:
         )
     for output_h5 in files:
         try:
-            written = write_text_outputs(output_h5)
+            written = list(write_text_outputs(output_h5))
+            steps = rewrite_steps_dat(output_h5)
+            if steps is not None:
+                written.append(steps)
         except (ValueError, OSError) as exc:
             raise ProjectError(f"export-text: {output_h5}: {exc}") from exc
         print(f"{output_h5.parent}: {', '.join(p.name for p in written)}")
@@ -650,7 +656,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_export = sub.add_parser(
         "export-text",
-        help="write output.dat, TRAJEC.xyz and VELOC.xyz next to every output.h5 of a project",
+        help=(
+            "write output.dat, TRAJEC.xyz and VELOC.xyz next to every output.h5 of a project "
+            "(and rebuild steps.dat where a steps.log is present)"
+        ),
     )
     p_export.add_argument(
         "path", type=Path, help="project directory, its input file, or one trajectory directory"

@@ -4,7 +4,9 @@
 
 - ``output.dat``: every dataset except the positions and velocities, one row per record,
   columns separated by spaces, a ``#`` header with the file attributes, the units and the
-  numbered column names (loads with gnuplot, ``numpy.loadtxt``, a spreadsheet);
+  numbered column names (loads with gnuplot, ``numpy.loadtxt``, a spreadsheet), then two
+  columns for plotting: ``active_state`` (the active state as a floating-point number) and
+  ``e_active`` (its energy, the surface the nuclei move on);
 - ``TRAJEC.xyz``: the positions as a multi-frame XYZ file in angstrom;
 - ``VELOC.xyz``: the velocities in the same layout, in bohr per atomic unit of time.
 
@@ -15,7 +17,9 @@ h5py is imported inside the function.
 ``steps.dat`` is the live view: one line per steps.log record (every accepted (sub)step), energies
 in eV, written by the runner while the trajectory runs (``append_steps_line``) and rewritten from
 steps.log whenever the runner starts or resumes (``write_steps_dat``), so it always matches the
-restart. Nothing reads it back either.
+restart. Nothing reads it back either. Its last two columns are the same two for plotting.
+``rewrite_steps_dat(output.h5)`` rebuilds it from the steps.log next to a finished output.h5
+(``gqteashmd export-text``).
 """
 
 from __future__ import annotations
@@ -27,12 +31,14 @@ from typing import Any
 import numpy as np
 
 from gqteashmd.core.units import AU_TIME_IN_FS, BOHR_IN_ANGSTROM, HARTREE_IN_EV
+from gqteashmd.trajectory.store import StepLog
 from gqteashmd.util.fileio import write_text_atomic
 
 OUTPUT_TEXT_FILE = "output.dat"
 TRAJECTORY_XYZ_FILE = "TRAJEC.xyz"
 VELOCITY_XYZ_FILE = "VELOC.xyz"
 STEPS_TEXT_FILE = "steps.dat"
+STEPS_LOG_FILE = "steps.log"
 
 # the column order of output.dat: output.h5's datasets in the order of USER_MANUAL section 6,
 # then the schema-2 (triplet) ones, then any other dataset by name
@@ -114,7 +120,30 @@ def _columns(
         # spin-free per-state data by label; the diagonal basis (triplets) by 0-based index
         keys = list(labels) if width == len(labels) else [str(k) for k in range(width)]
         columns += [(f"{name}[{key}]", values[:, k], units[name]) for k, key in enumerate(keys)]
-    return columns
+    return columns + _active_columns(data, units)
+
+
+def _active_columns(
+    data: Mapping[str, np.ndarray], units: Mapping[str, str]
+) -> list[tuple[str, np.ndarray, str]]:
+    """The two plotting columns: the active state as a float and the active state's energy.
+
+    The state is output.h5's ``active`` (spin-free in a triplet run); the energy is that of the
+    surface the nuclei move on, ``energies[active]``, or with triplets (schema 2)
+    ``energies_diag[active_diag]``, so it equals ``e_total - e_kinetic`` in both.
+    """
+    if "active" not in data or "energies" not in data:
+        return []
+    active = data["active"]
+    if "active_diag" in data and "energies_diag" in data:
+        index, energies, unit = data["active_diag"], data["energies_diag"], units["energies_diag"]
+    else:
+        index, energies, unit = active, data["energies"], units["energies"]
+    e_active = energies[np.arange(index.shape[0]), index.astype(np.intp)]
+    return [
+        ("active_state", active.astype(float), units["active"]),
+        ("e_active", e_active, unit),
+    ]
 
 
 def format_output_dat(
@@ -210,6 +239,8 @@ def write_text_outputs(output_h5: Path) -> tuple[Path, Path, Path]:
 _STEPS_INTRO = (
     "# gqteashmd steps.dat: one line per accepted (sub)step of this trajectory, written while it"
     " runs\n"
+    "# state = the active state as a number (0 = S0, in the order of the E_ and P_ columns);"
+    " E_act_eV = its energy\n"
     "# energies in eV; drift_eV = E_tot - E_tot(t = 0); min_sv = smallest overlap singular value"
     " (- at t = 0)\n"
     "# hop = from->to at a surface hop, frustr = a frustrated hop; rej = rejected attempts before"
@@ -228,6 +259,7 @@ _STEPS_FIXED = (
 )
 _ENERGY = "{:>14}"
 _POPULATION = "{:>10}"
+_STATE = "{:>6}"
 
 
 def steps_header(labels: Sequence[str]) -> str:
@@ -235,6 +267,7 @@ def steps_header(labels: Sequence[str]) -> str:
     cells = [fmt.format(name) for name, fmt in _STEPS_FIXED]
     cells += [_ENERGY.format(f"E_{label}_eV") for label in labels]
     cells += [_POPULATION.format(f"P_{label}") for label in labels]
+    cells += [_STATE.format("state"), _ENERGY.format("E_act_eV")]
     return _STEPS_INTRO + "#" + " ".join(cells)[1:] + "\n"
 
 
@@ -267,12 +300,15 @@ def format_steps_line(
     if spin_free:
         energies = np.asarray(row["energies_sf"], dtype=float)
         populations = np.asarray(row["populations_mch"], dtype=float)
+        # the surface the nuclei move on: the active diagonal state
+        e_active = float(row["energies_diag"][int(row["active"])])
     else:
         energies = np.asarray(row["energies"], dtype=float)
         populations = (
             np.asarray(row["c_real"], dtype=float) ** 2
             + np.asarray(row["c_imag"], dtype=float) ** 2
         )
+        e_active = float(energies[active])
     e_total = float(row["e_total"])
     values = (
         str(int(row["step"])),
@@ -288,6 +324,7 @@ def format_steps_line(
     cells = [fmt.format(v) for (_, fmt), v in zip(_STEPS_FIXED, values, strict=True)]
     cells += [_ENERGY.format(f"{e * HARTREE_IN_EV:.6f}") for e in energies]
     cells += [_POPULATION.format(f"{p:.6f}") for p in populations]
+    cells += [_STATE.format(f"{active:.1f}"), _ENERGY.format(f"{e_active * HARTREE_IN_EV:.6f}")]
     return " ".join(cells)
 
 
@@ -307,6 +344,36 @@ def write_steps_dat(
         )
         previous = _active(row, spin_free)
     write_text_atomic(Path(path), "".join(lines))
+
+
+def rewrite_steps_dat(output_h5: Path) -> Path | None:
+    """Rebuild steps.dat from the steps.log next to a finished ``output_h5``; return its path.
+
+    The log's layout comes from output.h5 (the diagonal state count from ``probabilities``, the
+    coordinates from ``positions``, the spin-free labels and, with triplets, ``n_triplets``).
+    None without a steps.log; ValueError naming the file when the log does not fit that layout.
+    """
+    path = Path(output_h5)
+    log_path = path.with_name(STEPS_LOG_FILE)
+    if not log_path.is_file():
+        return None
+    attrs, data, _ = _read(path)
+    labels = _text(attrs.get("state_labels", "")).split()
+    triplets = int(attrs.get("n_triplets", 0)) > 0
+    if "probabilities" not in data or data["probabilities"].ndim != 2:
+        raise ValueError(f"{path} lacks the dataset probabilities")
+    n_states = data["probabilities"].shape[1]
+    n_dof = int(np.prod(data["positions"].shape[1:]))
+    log = StepLog(log_path, n_states, n_dof, n_spin_free=len(labels) if triplets else None)
+    size = log_path.stat().st_size
+    if size % log.dtype.itemsize:
+        raise ValueError(
+            f"{log_path} ({size} bytes) is not a whole number of the {log.dtype.itemsize}-byte "
+            "records that output.h5 implies"
+        )
+    target = path.with_name(STEPS_TEXT_FILE)
+    write_steps_dat(target, log.read(), labels, spin_free=triplets)
+    return target
 
 
 def append_steps_line(path: Path, line: str) -> None:

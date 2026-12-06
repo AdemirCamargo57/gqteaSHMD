@@ -62,6 +62,8 @@ def test_the_header_names_every_column():
         "P_S0",
         "P_S1",
         "P_S2",
+        "state",
+        "E_act_eV",
     ]
     assert STEPS_TEXT_FILE == "steps.dat"
 
@@ -79,7 +81,11 @@ def test_a_line_holds_the_step_in_ev():
     assert [float(x) for x in f[9:12]] == pytest.approx(
         [e * HARTREE_IN_EV for e in row["energies"]], abs=1e-5
     )
-    assert [float(x) for x in f[12:]] == pytest.approx([0.0, 0.36, 0.64], abs=1e-6)
+    assert [float(x) for x in f[12:15]] == pytest.approx([0.0, 0.36, 0.64], abs=1e-6)
+    # the active state as a number (S1 = 1.0) and its energy, for plotting
+    assert f[15] == "1.0"
+    assert float(f[16]) == pytest.approx(row["energies"][1] * HARTREE_IN_EV, abs=1e-5)
+    assert len(f) == 17
 
 
 def test_hops_frustrated_hops_and_the_first_record():
@@ -112,6 +118,7 @@ def test_a_triplet_run_shows_the_spin_free_states():
         e_total=-78.0,
         e_kinetic=0.01,
         energies=[-78.4, -78.2, -78.25, -78.25, -78.25],
+        energies_diag=[-78.41, -78.21, -78.26, -78.25, -78.24],
         active_mch=2,
         energies_sf=[-78.4, -78.2, -78.25],
         populations_mch=[0.0, 0.3, 0.7],
@@ -123,7 +130,10 @@ def test_a_triplet_run_shows_the_spin_free_states():
     assert [float(x) for x in f[9:12]] == pytest.approx(
         [-78.4 * HARTREE_IN_EV, -78.2 * HARTREE_IN_EV, -78.25 * HARTREE_IN_EV], abs=1e-5
     )
-    assert [float(x) for x in f[12:]] == pytest.approx([0.0, 0.3, 0.7])
+    assert [float(x) for x in f[12:15]] == pytest.approx([0.0, 0.3, 0.7])
+    # the spin-free state number (T1 = 2.0); the energy of the diagonal surface it follows
+    assert f[15] == "2.0"
+    assert float(f[16]) == pytest.approx(-78.24 * HARTREE_IN_EV, abs=1e-5)
 
 
 def test_write_and_append_build_the_same_file(tmp_path):

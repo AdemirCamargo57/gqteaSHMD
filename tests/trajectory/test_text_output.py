@@ -137,6 +137,26 @@ def test_integer_columns_are_written_as_integers(tmp_path):
     assert [r[columns["hop_to"] - 1] for r in rows] == ["-1", "1", "-1"]
 
 
+def test_output_dat_ends_with_the_active_state_and_its_energy(tmp_path):
+    path = _singlet_h5(tmp_path)
+    write_text_outputs(path)
+    text = (tmp_path / OUTPUT_TEXT_FILE).read_text()
+    header = [line for line in text.splitlines() if line.startswith("# column ")]
+    n = len(header)
+    assert header[-2:] == [
+        f"# column {n - 1} active_state [state index (0 = S0)]",
+        f"# column {n} e_active [Eh]",
+    ]
+    rows = [line.split() for line in text.splitlines() if not line.startswith("#")]
+    # a floating-point number, so that a plotting program reads it as a value
+    assert [r[n - 2] for r in rows] == ["2.0000000000e+00", "1.0000000000e+00", "1.0000000000e+00"]
+    table = np.loadtxt(tmp_path / OUTPUT_TEXT_FILE, ndmin=2)
+    with h5py.File(path, "r") as f:
+        active, energies = f["active"][()], f["energies"][()]
+    np.testing.assert_array_equal(table[:, n - 2], active)
+    np.testing.assert_allclose(table[:, n - 1], energies[np.arange(3), active], rtol=1e-10)
+
+
 def test_trajec_xyz_holds_the_geometries_in_angstrom(tmp_path):
     path = _singlet_h5(tmp_path)
     write_text_outputs(path)
@@ -259,5 +279,12 @@ def test_a_triplet_trajectory_names_diagonal_columns_by_index(tmp_path):
                 np.testing.assert_allclose(table[:, columns[f"{name}[{k}]"] - 1], f[name][()][:, k])
         for name in ("active_diag", "hop_from_diag", "hop_to_diag"):
             np.testing.assert_array_equal(table[:, columns[name] - 1], f[name][()])
+        # the active state is the spin-free one, its energy that of the diagonal surface
+        np.testing.assert_array_equal(table[:, columns["active_state"] - 1], f["active"][()])
+        diag, energies_diag = f["active_diag"][()], f["energies_diag"][()]
+        np.testing.assert_allclose(
+            table[:, columns["e_active"] - 1], energies_diag[np.arange(2), diag], rtol=1e-10
+        )
+    assert list(columns)[-2:] == ["active_state", "e_active"]
     _, comments = _xyz_frames((tmp_path / TRAJECTORY_XYZ_FILE).read_text())
     assert "active = S1" in comments[0] and "active = T1" in comments[1]
