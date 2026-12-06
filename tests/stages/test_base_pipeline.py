@@ -119,6 +119,7 @@ def test_default_pipeline_order(tmp_path, write_input):
         "selection",
         "dynamics",
         "analysis",
+        "geometry",
     ]
 
 

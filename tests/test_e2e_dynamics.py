@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 
+import numpy as np
 import pytest
 
 from gqteashmd.cli import main
@@ -22,11 +23,13 @@ EXTRA = (
     "[sampling]\nn_samples = 4\n[excitations]\nsamples_per_task = 2\n"
     "[selection]\nn_trajectories = 2\nallow_fewer = true\n"
 )
+GEOMETRY = "[geometry]\nbond.OH1 = [1, 2]\nbond.OH2 = [1, 3]\nangle.HOH = [2, 1, 3]\n"
 OUTCOMES = {o.value for o in TrajectoryOutcome}
 
 
-def _input(tmp_path, write_input, tmax_fs):
-    return write_input(tmp_path, extra=EXTRA + f"[dynamics]\ntmax_fs = {tmax_fs}\ndt_fs = 0.25\n")
+def _input(tmp_path, write_input, tmax_fs, geometry=""):
+    dynamics = f"[dynamics]\ntmax_fs = {tmax_fs}\ndt_fs = 0.25\n"
+    return write_input(tmp_path, extra=EXTRA + dynamics + geometry)
 
 
 def _layout(path):
@@ -54,12 +57,19 @@ def _check_rows(layout):
 
 def test_workflow_runs_dynamics_resumes_and_extends(tmp_path, write_input):
     start = time.perf_counter()
-    path = _input(tmp_path, write_input, "1.0")
+    path = _input(tmp_path, write_input, "1.0", geometry=GEOMETRY)
     assert main(["run", str(path)]) == 0
     print(f"first run: {time.perf_counter() - start:.1f} s")
     layout = _layout(path)
     stage = layout.stage_dir(6, "dynamics")
     _check_rows(layout)
+    geo = layout.stage_dir(8, "geometry")
+    summary = json.loads((geo / "geometry.json").read_text())
+    assert summary["used"] and summary["stage_failed"] is False
+    values = np.loadtxt(geo / "geometry.dat", comments="#", usecols=(5, 6, 7), ndmin=2)
+    assert values.shape[1] == 3 and np.all(np.isfinite(values))
+    assert np.all((values[:, :2] > 0.8) & (values[:, :2] < 1.5)), values[:, :2]  # O-H, angstrom
+    assert np.all((values[:, 2] > 70) & (values[:, 2] < 140)), values[:, 2]  # H-O-H, degrees
     analysis = json.loads((layout.stage_dir(7, "analysis") / "analysis.json").read_text())
     included = {
         r["task"]
@@ -82,7 +92,9 @@ def test_workflow_runs_dynamics_resumes_and_extends(tmp_path, write_input):
     assert (stage / "dynamics_summary.json").read_bytes() == summary_bytes
 
     start = time.perf_counter()
-    path = _input(tmp_path, write_input, "1.5")  # O16: raising tmax reopens finished trajectories
+    path = _input(
+        tmp_path, write_input, "1.5", geometry=GEOMETRY
+    )  # O16: raising tmax reopens finished trajectories
     assert main(["run", str(path)]) == 0
     print(f"extension run: {time.perf_counter() - start:.1f} s")
     rows = _check_rows(layout)

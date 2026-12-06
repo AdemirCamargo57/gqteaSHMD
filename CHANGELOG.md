@@ -17,6 +17,13 @@ Linux only.
 - **`gqteashmd export-text` also rebuilds `steps.dat`** from `steps.log`, where one is
   present. The new columns therefore appear in projects that finished before this change;
   nothing has to be recomputed.
+- **Geometry analysis.** A new `[geometry]` table lists bond lengths, angles, dihedrals and
+  pyramidalisation angles by atom numbers; the new `geometry` stage (`08_geometry/`, after the
+  analysis) writes them for every record of every trajectory (`geometry.dat`), at each hop
+  (`geometry_hops.dat`, with statistics per hop type), as an ensemble mean over time
+  (`geometry_mean.dat`) and per active state (`geometry.json`, `report.md`). The tables are
+  space-delimited. Add the table to a finished project and run it again: only the new stage
+  runs.
 
 ### Fixed
 - **Restarts survive a power loss.** The restart files of each trajectory, and the folder
@@ -33,6 +40,7 @@ Linux only.
 - Nothing to recompute: `output.h5`, `steps.log`, the stage versions and the fingerprints are
   unchanged. Run `gqteashmd export-text PROJECT_DIRECTORY` to add the new columns to the
   text files of an existing project.
+- The `geometry` stage runs only with a `[geometry]` table; projects without one are unchanged.
 
 ## 0.4.0 - 2026-12-05
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -12,6 +13,7 @@ from pydantic import (
     ConfigDict,
     Field,
     SerializerFunctionWrapHandler,
+    StrictInt,
     field_validator,
     model_serializer,
     model_validator,
@@ -461,6 +463,45 @@ def _spin_orbit_dynamics_problems(dynamics: DynamicsStageSection, triplets: int)
     return problems
 
 
+_GEOMETRY_NAME = re.compile(r"[A-Za-z0-9_-]+")
+_GEOMETRY_ATOMS = {"bond": 2, "angle": 3, "dihedral": 4, "pyramid": 4}
+
+
+class GeometrySection(_Section):
+    """[geometry] (geometry analysis spec 2026-12-06, section 1): named internal coordinates by
+    1-based atom numbers. Meanings: USER_MANUAL.md section 4."""
+
+    bond: dict[str, list[StrictInt]] = Field(default_factory=dict)
+    angle: dict[str, list[StrictInt]] = Field(default_factory=dict)
+    dihedral: dict[str, list[StrictInt]] = Field(default_factory=dict)
+    pyramid: dict[str, list[StrictInt]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _coordinates(self) -> GeometrySection:
+        problems: list[str] = []
+        total = 0
+        for kind, n in _GEOMETRY_ATOMS.items():
+            for name, atoms in getattr(self, kind).items():
+                total += 1
+                label = f"geometry.{kind}.{name}"
+                if not _GEOMETRY_NAME.fullmatch(name):
+                    problems.append(f"{label}: the name may contain only letters, digits, _ and -")
+                if len(atoms) != n:
+                    problems.append(f"{label} needs {n} atom numbers, got {len(atoms)}")
+                if any(a < 1 for a in atoms):
+                    problems.append(f"{label}: atom numbers start at 1 (got {atoms})")
+                if len(set(atoms)) != len(atoms):
+                    problems.append(f"{label}: an atom appears twice ({atoms})")
+        if total == 0:
+            problems.append(
+                "[geometry] lists no coordinate; add one (e.g. bond.CC = [1, 2]) "
+                "or remove the table"
+            )
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+
 class ShmdConfig(_Section):
     schema_version: Literal[1] = 1
     project: ProjectSection
@@ -476,10 +517,24 @@ class ShmdConfig(_Section):
     selection: SelectionSection = Field(default_factory=SelectionSection)
     dynamics: DynamicsStageSection | None = None
     analysis: AnalysisSection = Field(default_factory=AnalysisSection)
+    geometry: GeometrySection | None = None
+
+    @model_serializer(mode="wrap")
+    def _leave_out_absent_geometry(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """No `geometry` key without the table, so config.json of an input written before the
+        table existed stays byte-identical (a missing key loads as None)."""
+        dumped: dict[str, Any] = handler(self)
+        if self.geometry is None:
+            dumped.pop("geometry", None)
+        return dumped
 
     @model_validator(mode="after")
     def _consistent(self) -> ShmdConfig:
         problems: list[str] = []
+        if self.geometry is not None and self.dynamics is None:
+            problems.append(
+                "[geometry] needs a [dynamics] table: the geometry analysis reads the trajectories"
+            )
         if (
             self.dynamics is not None
             and self.dynamics.coupling == "nacdr"
