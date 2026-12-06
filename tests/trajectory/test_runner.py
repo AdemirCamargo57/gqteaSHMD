@@ -358,9 +358,10 @@ def test_hop_energy_previous_pins_every_hop_record_in_the_log(tmp_path, rule):
         assert max(diffs) > 1e-8, max(diffs)  # the test can tell the two rules apart
 
 
-@pytest.mark.parametrize("damage", ["current", "log", "meta"])
+@pytest.mark.parametrize("damage", ["current", "log", "meta", "meta_missing"])
 def test_an_unusable_restart_is_a_restart_error(tmp_path, damage):
     _, d = _run(tmp_path, settings=_settings(n=5))
+    log_size = (d / "steps.log").stat().st_size
     if damage == "current":
         (d / "restart" / "current").write_text("garbage\n")
     elif damage == "log":
@@ -368,9 +369,42 @@ def test_an_unusable_restart_is_a_restart_error(tmp_path, damage):
     else:
         generation = RestartStore(d / "restart").current()
         meta = json.loads((generation / "meta.json").read_text())
-        (generation / "meta.json").write_text(json.dumps({**meta, "unknown_key": 1}))
+        if damage == "meta":
+            meta["unknown_key"] = 1
+        else:
+            del meta["log_records"]  # its default 0 would cut steps.log to nothing
+        (generation / "meta.json").write_text(json.dumps(meta))
     with pytest.raises(RestartError, match="cannot resume"):
         _run(tmp_path, settings=_settings(n=5))
+    if damage == "meta_missing":
+        assert (d / "steps.log").stat().st_size == log_size  # the log is left as it was
+
+
+def test_progress_from_json_requires_every_field():
+    data = Progress(log_records=7).to_json()
+    assert Progress.from_json(data) == Progress(log_records=7)
+    with pytest.raises(ValueError, match="log_records"):
+        Progress.from_json({k: v for k, v in data.items() if k != "log_records"})
+    with pytest.raises(ValueError, match="unknown_key"):
+        Progress.from_json({**data, "unknown_key": 1})
+
+
+def test_a_run_removes_temporary_files_left_by_a_kill(tmp_path):
+    d = tmp_path / "a"
+    (d / "restart").mkdir(parents=True)
+    leftovers = [
+        d / ".output.h5.4242.tmp",
+        d / ".progress.json.4242.tmp",
+        d / ".steps.dat.17.tmp",
+        d / "restart" / ".current.4242.tmp",
+    ]
+    for path in leftovers:
+        path.write_text("cut")
+    keep = d / "notes.tmp"  # not a name an atomic write of ours leaves
+    keep.write_text("mine")
+    result, _ = _run(tmp_path, settings=_settings(n=3))
+    assert result["outcome"] == "finished"
+    assert not [p for p in leftovers if p.exists()] and keep.exists()
 
 
 def test_settings_validation():
