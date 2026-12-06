@@ -148,7 +148,13 @@ allow_fewer = false           # accept fewer trajectories if too few pass the se
 # estimator = "censored"             # or "complete": only finished trajectories
 # n_bootstrap = 1000
 # energy_jump_eV = 0.1               # flag trajectories with a larger E_tot jump
-# exclude_energy_jumps = false"""
+# exclude_energy_jumps = false
+
+# [geometry]                         # optional; internal coordinates of every trajectory
+# bond.CC        = [1, 2]            # atom numbers as in the XYZ file (1-based)
+# angle.HCC      = [3, 1, 2]
+# dihedral.twist = [3, 1, 2, 5]      # signed, (-180, 180] degrees
+# pyramid.C1     = [1, 2, 3, 4]      # centre atom first, then its three neighbours"""
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
