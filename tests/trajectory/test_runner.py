@@ -92,6 +92,36 @@ def _steps_lines(directory):
     return [x for x in (directory / "steps.dat").read_text().splitlines() if not x.startswith("#")]
 
 
+def _check_active_columns(directory):
+    """output.dat's and steps.dat's active-state columns: the state number and E_tot - E_kin.
+
+    Returns steps.dat's state numbers, one per steps.log record.
+    """
+    _, data, _ = _h5(directory / "output.h5")
+    active = data["active"]
+    text = (directory / "output.dat").read_text()
+    names = [line.split()[3] for line in text.splitlines() if line.startswith("# column ")]
+    table = np.loadtxt(directory / "output.dat", ndmin=2)
+    column = {name: table[:, k] for k, name in enumerate(names)}
+    np.testing.assert_array_equal(column["active_state"], active)
+    np.testing.assert_allclose(
+        column["e_active"], column["e_total"] - column["e_kinetic"], rtol=0, atol=1e-9
+    )
+    lines = [line.split() for line in _steps_lines(directory)]
+    for f in lines:
+        assert float(f[-1]) == pytest.approx(float(f[3]) - float(f[4]), abs=2e-5)
+    return [float(f[-2]) for f in lines]
+
+
+def test_the_text_files_carry_the_active_state_and_its_energy(tmp_path):
+    pytest.importorskip("h5py")
+    _, d = _run(tmp_path, source=ReplaySource([0.0] * 200))  # every allowed hop is taken
+    rows = _log(d)
+    assert (rows["hop_to"] >= 0).any()
+    states = _check_active_columns(d)
+    assert states == [float(a) for a in rows["active"]]
+
+
 def test_steps_dat_grows_with_the_log_while_the_run_goes_on(tmp_path, monkeypatch):
     original = RestartStore.write
     seen = []
@@ -670,6 +700,8 @@ def test_steps_dat_of_a_spin_orbit_run_shows_the_spin_free_states(tmp_path):
             previous = SOC_LABELS[int(rows["active_mch"][k - 1])]
             assert f[7] == f"{previous}->{f[2]}"
     assert hops > 0
+    # the state number is the spin-free one; the energy that of the diagonal surface
+    assert _check_active_columns(d) == [float(a) for a in rows["active_mch"]]
 
 
 def test_stop_after_s0_follows_the_active_spin_free_state(tmp_path):

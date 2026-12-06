@@ -35,6 +35,7 @@ from gqteashmd.trajectory.spin_expansion import (
 )
 from gqteashmd.trajectory.store import RestartStore, StepLog, log_row, write_output_h5
 from gqteashmd.trajectory.text_output import (
+    STEPS_LOG_FILE,
     STEPS_TEXT_FILE,
     append_steps_line,
     format_steps_line,
@@ -48,7 +49,7 @@ log = logging.getLogger("gqteashmd.trajectory.runner")
 STATE_FILE = "state.npz"
 ELECTRONIC_FILE = "electronic.npz"
 META_FILE = "meta.json"
-LOG_FILE = "steps.log"
+LOG_FILE = STEPS_LOG_FILE
 OUTPUT_FILE = "output.h5"
 PROGRESS_FILE = "progress.json"
 GRID_TOLERANCE = 1e-9
